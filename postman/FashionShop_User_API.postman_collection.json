@@ -1,0 +1,2554 @@
+{
+  "info": {
+    "name": "FashionShop - User APIs",
+    "description": "Auth/user and public product catalog endpoints of the FashionShop REST API. Auth: run Register or Login first; the test scripts store accessToken in the collection variable `accessToken`, which `Me` uses as Bearer token. Products and catalog filters: public, no token needed. Admin folders (products, brands, categories, sports, colors, options): admin only (the admin is created with SQL, see the 'Admin products' folder's description; run 'Login as admin' first).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1"
+    },
+    {
+      "key": "email",
+      "value": "jane@example.com"
+    },
+    {
+      "key": "password",
+      "value": "a-strong-password"
+    },
+    {
+      "key": "fullName",
+      "value": "Jane Doe"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "lang",
+      "value": "vi"
+    },
+    {
+      "key": "productSlug",
+      "value": "giay-chay-bo-aeroflex-pulse-2"
+    },
+    {
+      "key": "categorySlug",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": "a-strong-password"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "uploadedImageUrl",
+      "value": ""
+    },
+    {
+      "key": "uploadedImagesJson",
+      "value": ""
+    },
+    {
+      "key": "brandId",
+      "value": ""
+    },
+    {
+      "key": "usedBrandId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "subCategoryId",
+      "value": ""
+    },
+    {
+      "key": "usedCategoryId",
+      "value": ""
+    },
+    {
+      "key": "sportId",
+      "value": ""
+    },
+    {
+      "key": "colorCode",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Register",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('success envelope', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('role is customer', () => pm.expect(body.data.user.role).to.eql('customer'));",
+              "if (body.data && body.data.accessToken) {",
+              "  pm.collectionVariables.set('accessToken', body.data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"fullName\": \"{{fullName}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        },
+        "description": "Create a customer account. Email is trimmed and lower-cased. Role is always `customer`. Duplicate email returns a conflict error."
+      }
+    },
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('has accessToken', () => pm.expect(body.data.accessToken).to.be.a('string'));",
+              "pm.collectionVariables.set('accessToken', body.data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        },
+        "description": "Returns accessToken (JWT, no refresh token) and user."
+      }
+    },
+    {
+      "name": "Me",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('returns current user', () => pm.expect(body.data.email).to.be.a('string'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me"]
+        },
+        "description": "Current user profile. Requires Bearer token."
+      }
+    },
+    {
+      "name": "Negative cases",
+      "item": [
+        {
+          "name": "Login - wrong password (401 INVALID_CREDENTIALS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code INVALID_CREDENTIALS', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_CREDENTIALS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"definitely-wrong-password\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login - unknown email (401 INVALID_CREDENTIALS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('same code as wrong password', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_CREDENTIALS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Register - invalid body (400 validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error envelope', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"x\",\n  \"fullName\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Me - no token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Me - invalid token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "not.a.valid-jwt",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products (public, no auth)",
+      "description": "Read-only bilingual catalog. Load sample data first: `npm run db:migrate` then `npm run db:seed`. Every request takes `?lang=vi|en` (default `vi`); switch the whole folder with the collection variable `lang`. Names, descriptions, category/sport names and color labels come back in that language, and slugs are per language (the English slug of a product differs from its Vietnamese one). Run `List products` first: it stores the first slug (in the current language) in `productSlug` for `Get product`.",
+      "item": [
+        {
+          "name": "List products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('has items and pagination', () => {",
+                  "  pm.expect(body.data.items).to.be.an('array');",
+                  "  pm.expect(body.data.pagination).to.have.keys('page', 'limit', 'total', 'totalPages');",
+                  "});",
+                  "if (body.data.items.length > 0) {",
+                  "  pm.collectionVariables.set('productSlug', body.data.items[0].slug);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?lang={{lang}}&page=1&limit=20&sort=newest",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "{{lang}}",
+                  "description": "vi | en (default vi). Language of the text, the slugs and the q/category/sport/color filters"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number, starts at 1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Page size, 1-100"
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "newest | price_asc | price_desc"
+                },
+                {
+                  "key": "q",
+                  "value": "giay chay bo",
+                  "description": "Full-text search in the selected language, accent-insensitive (e.g. lang=en: running shoes)",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "giay",
+                  "description": "Category slug in the selected language (includes sub-categories); lang=en: shoes",
+                  "disabled": true
+                },
+                {
+                  "key": "brand",
+                  "value": "aeroflex",
+                  "description": "Brand slug",
+                  "disabled": true
+                },
+                {
+                  "key": "sport",
+                  "value": "chay-bo",
+                  "description": "Sport slug in the selected language; lang=en: running",
+                  "disabled": true
+                },
+                {
+                  "key": "gender",
+                  "value": "men",
+                  "description": "men | women | unisex | kids",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "42",
+                  "description": "Variant size",
+                  "disabled": true
+                },
+                {
+                  "key": "color",
+                  "value": "Đen",
+                  "description": "Color code (black) or its label in the selected language (Đen / Black), case/accent-insensitive",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "500000",
+                  "description": "VND, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "3000000",
+                  "description": "VND, inclusive",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Active products only. Enable the disabled query params to filter. Filters combine with AND; size/color/price are matched against the same variant."
+          }
+        },
+        {
+          "name": "Search products (full-text, Vietnamese)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('returns an items array', () => pm.expect(pm.response.json().data.items).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?lang=vi&q=giay chay bo&gender=men&sort=price_asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "vi"
+                },
+                {
+                  "key": "q",
+                  "value": "giay chay bo"
+                },
+                {
+                  "key": "gender",
+                  "value": "men"
+                },
+                {
+                  "key": "sort",
+                  "value": "price_asc"
+                }
+              ]
+            },
+            "description": "Typing without accents matches accented names (\"giay\" finds \"Giày\"). Searches Vietnamese text only."
+          }
+        },
+        {
+          "name": "Search products (full-text, English)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().data.items;",
+                  "pm.test('finds English products', () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test('names are English', () => items.forEach((item) => pm.expect(item.name.toLowerCase()).to.include('shoes')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?lang=en&q=running shoes&sort=price_asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                },
+                {
+                  "key": "q",
+                  "value": "running shoes"
+                },
+                {
+                  "key": "sort",
+                  "value": "price_asc"
+                }
+              ]
+            },
+            "description": "Searches English names and descriptions only. Vietnamese text finds nothing with lang=en."
+          }
+        },
+        {
+          "name": "Get product by slug",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('has variants, images and sports', () => {",
+                  "  pm.expect(product.variants).to.be.an('array');",
+                  "  pm.expect(product.images).to.be.an('array');",
+                  "  pm.expect(product.sports).to.be.an('array');",
+                  "});",
+                  "pm.test('variants carry a stable color code and a localized label', () => {",
+                  "  product.variants.forEach((variant) => {",
+                  "    pm.expect(variant.colorCode).to.be.a('string');",
+                  "    pm.expect(variant.color).to.be.a('string');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/{{productSlug}}?lang={{lang}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "{{productSlug}}"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "{{lang}}",
+                  "description": "vi | en. The slug must be the one the product has in this language"
+                }
+              ]
+            },
+            "description": "Product detail in the selected language: name, description, category/sport names and color labels, with variants (effective price + stock) and images. Draft/archived products return 404."
+          }
+        },
+        {
+          "name": "Get product - English",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('English slug and name', () => {",
+                  "  pm.expect(product.slug).to.eql('aeroflex-pulse-2-running-shoes');",
+                  "  pm.expect(product.name).to.eql('Aeroflex Pulse 2 Running Shoes');",
+                  "});",
+                  "pm.test('English color labels, same stable codes', () => {",
+                  "  const byCode = Object.fromEntries(product.variants.map((variant) => [variant.colorCode, variant.color]));",
+                  "  pm.expect(byCode.black).to.eql('Black');",
+                  "  pm.expect(byCode.white).to.eql('White');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/aeroflex-pulse-2-running-shoes?lang=en",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "aeroflex-pulse-2-running-shoes"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "description": "Same product as `giay-chay-bo-aeroflex-pulse-2`, in English."
+          }
+        },
+        {
+          "name": "Get product - Vietnamese slug with lang=en (404 PRODUCT_NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code PRODUCT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('PRODUCT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/giay-chay-bo-aeroflex-pulse-2?lang=en",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "giay-chay-bo-aeroflex-pulse-2"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "description": "A slug only resolves in its own language (a product with no translation in the requested language is addressed by its default-language slug)."
+          }
+        },
+        {
+          "name": "Get product - unknown slug (404 PRODUCT_NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code PRODUCT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('PRODUCT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/khong-ton-tai",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "khong-ton-tai"]
+            }
+          }
+        },
+        {
+          "name": "List products - invalid query (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?limit=1000&sort=cheapest",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1000"
+                },
+                {
+                  "key": "sort",
+                  "value": "cheapest"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List products - unsupported lang (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?lang=fr",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "fr"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog filters (public, no auth)",
+      "description": "Option lists for the filter UI. Only options used by public (active) products are returned. Run 'Get filter options' first: it stores the first category slug in {{categorySlug}} for the follow-up request.",
+      "item": [
+        {
+          "name": "Get filter options (uses {{lang}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('success envelope', () => pm.expect(body.success).to.eql(true));",
+                  "const data = body.data;",
+                  "pm.test('has every option group', () => pm.expect(Object.keys(data).sort()).to.eql(['brands', 'categories', 'colors', 'genders', 'price', 'sizes', 'sorts', 'sports']));",
+                  "pm.test('categories are a tree', () => data.categories.forEach((category) => pm.expect(category.children).to.be.an('array')));",
+                  "pm.test('colors carry code, label and hex', () => data.colors.forEach((color) => pm.expect(color).to.have.keys(['code', 'label', 'hex'])));",
+                  "pm.test('price is a range or null', () => pm.expect(data.price).to.have.keys(['min', 'max']));",
+                  "if (data.categories.length > 0) {",
+                  "  pm.collectionVariables.set('categorySlug', data.categories[0].slug);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/filters?lang={{lang}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["catalog", "filters"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "{{lang}}",
+                  "description": "vi | en (default vi). Slugs and labels come back in this language."
+                }
+              ]
+            },
+            "description": "categories (2-level tree), brands, sports, colors, sizes, genders, sorts and the price range of public products."
+          }
+        },
+        {
+          "name": "Get filter options - Vietnamese",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same as the default language', () => pm.expect(pm.response.json().data.sports.length).to.be.at.least(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/filters?lang=vi",
+              "host": ["{{baseUrl}}"],
+              "path": ["catalog", "filters"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "vi"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get filter options - English",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has categories', () => pm.expect(pm.response.json().data.categories).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/filters?lang=en",
+              "host": ["{{baseUrl}}"],
+              "path": ["catalog", "filters"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "description": "English names and slugs. An entity without an English translation keeps its Vietnamese text and slug."
+          }
+        },
+        {
+          "name": "List products - by first category from filter options",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('offered category finds products', () => pm.expect(pm.response.json().data.pagination.total).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?lang={{lang}}&category={{categorySlug}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "{{lang}}"
+                },
+                {
+                  "key": "category",
+                  "value": "{{categorySlug}}",
+                  "description": "Set by 'Get filter options'. Run it first, with the same lang."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get filter options - unsupported lang (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/filters?lang=fr",
+              "host": ["{{baseUrl}}"],
+              "path": ["catalog", "filters"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "fr"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin products (admin only)",
+      "description": "Run 'Login as admin' first (it stores adminToken). An admin is created with SQL, never through the API: register a user, then `UPDATE users SET role = 'admin' WHERE email = '<adminEmail>';` or INSERT a row with a hash from `npm run admin:hash`. Order: Login as admin -> Create product (stores productId) -> Get -> Update -> Replace variants/images -> Archive.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Login as admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('user is an admin in the database', () => pm.expect(body.data.user.role).to.eql('admin'));",
+                  "pm.collectionVariables.set('adminToken', body.data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Normal login. The account must have role 'admin' in the users table (SQL)."
+          }
+        },
+        {
+          "name": "List products (all statuses)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('has items and pagination', () => {",
+                  "  pm.expect(data.items).to.be.an('array');",
+                  "  pm.expect(data.pagination.total).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/products?page=1&limit=20&sort=newest&lang={{lang}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "newest | oldest | updated | name"
+                },
+                {
+                  "key": "lang",
+                  "value": "{{lang}}"
+                },
+                {
+                  "key": "status",
+                  "value": "draft",
+                  "description": "draft | active | archived",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "giay",
+                  "description": "Accent-insensitive; any language name or slug",
+                  "disabled": true
+                },
+                {
+                  "key": "brand",
+                  "value": "aeroflex",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "giay",
+                  "description": "Includes sub-categories",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('created as draft with generated slugs', () => {",
+                  "  pm.expect(product.status).to.eql('draft');",
+                  "  pm.expect(product.translations.vi.slug).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('productId', product.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gender\": \"men\",\n  \"status\": \"draft\",\n  \"basePrice\": 1890000,\n  \"brand\": \"aeroflex\",\n  \"category\": \"giay-chay-bo\",\n  \"translations\": {\n    \"vi\": { \"name\": \"Giày chạy bộ thử nghiệm {{$timestamp}}\", \"description\": \"Sản phẩm tạo từ Postman.\" },\n    \"en\": { \"name\": \"Postman test running shoes {{$timestamp}}\", \"description\": \"Created from Postman.\" }\n  },\n  \"sports\": [\"chay-bo\"],\n  \"variants\": [\n    { \"sku\": \"PM-{{$timestamp}}-42-BLK\", \"size\": \"42\", \"color\": \"black\", \"stockQuantity\": 5 },\n    { \"sku\": \"PM-{{$timestamp}}-43-WHT\", \"size\": \"43\", \"color\": \"white\", \"price\": 1990000, \"stockQuantity\": 0 }\n  ],\n  \"images\": [\n    { \"url\": \"products/postman-test/1.jpg\", \"alt\": \"Front\" },\n    { \"url\": \"products/postman-test/2.jpg\", \"variantSku\": \"PM-{{$timestamp}}-43-WHT\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products"]
+            },
+            "description": "Brand/category/sports/color use slugs/codes that exist in the seed data (category and sports: Vietnamese slugs). Omit a translation slug to have it generated from the name."
+          }
+        },
+        {
+          "name": "Get product by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('raw editing view', () => {",
+                  "  pm.expect(product.translations).to.have.property('vi');",
+                  "  pm.expect(product.variants).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "Run 'Create product' first (it stores productId)."
+          }
+        },
+        {
+          "name": "Update product (merge: publish + price + description)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('merged fields changed, others kept', () => {",
+                  "  pm.expect(product.status).to.eql('active');",
+                  "  pm.expect(product.basePrice).to.eql(1790000);",
+                  "  pm.expect(product.variants.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\",\n  \"basePrice\": 1790000,\n  \"translations\": { \"vi\": { \"description\": \"Mô tả đã cập nhật.\" } }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "Scalars and translations are merged: editing a name keeps the slug unless you send one. `\"translations\": { \"en\": null }` removes English."
+          }
+        },
+        {
+          "name": "Replace variants and images",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('collections replaced', () => {",
+                  "  pm.expect(product.variants.length).to.eql(1);",
+                  "  pm.expect(product.images[0].variantSku).to.eql(product.variants[0].sku);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variants\": [\n    { \"sku\": \"PM-REPLACED-44-BLU\", \"size\": \"44\", \"color\": \"blue\", \"stockQuantity\": 3 }\n  ],\n  \"images\": [\n    { \"url\": \"products/postman-test/new-1.jpg\", \"variantSku\": \"PM-REPLACED-44-BLU\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "`sports`, `variants` and `images` REPLACE the whole collection when present (variants are matched by sku). Running this twice fails with 409 only if the sku belongs to another product."
+          }
+        },
+        {
+          "name": "Upload product image (multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const url = pm.response.json().data.url;",
+                  "pm.test('returns an https image url', () => pm.expect(url).to.match(/^https:\\/\\//));",
+                  "pm.collectionVariables.set('uploadedImageUrl', url);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Pick a JPEG, PNG or WebP file up to 5 MiB."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/uploads/product-images",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "uploads", "product-images"]
+            },
+            "description": "Select a file in the 'file' field, then send. Stores the returned url in uploadedImageUrl for the next request. Needs the CLOUDINARY_* variables in the server .env (otherwise 503 STORAGE_NOT_CONFIGURED)."
+          }
+        },
+        {
+          "name": "Attach uploaded image to product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json().data.product;",
+                  "pm.test('uploaded image is the primary image', () => {",
+                  "  pm.expect(product.images[0].url).to.eql(pm.collectionVariables.get('uploadedImageUrl'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"images\": [\n    { \"url\": \"{{uploadedImageUrl}}\", \"alt\": \"Uploaded photo\", \"position\": 0 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "Run 'Upload product image' first. `images` REPLACES the whole gallery, so include the existing images too if you want to keep them."
+          }
+        },
+        {
+          "name": "Upload product images (batch, multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const urls = pm.response.json().data.urls;",
+                  "pm.test('returns one https url per file', () => {",
+                  "  pm.expect(urls).to.be.an('array').that.is.not.empty;",
+                  "  urls.forEach((url) => pm.expect(url).to.match(/^https:\\/\\//));",
+                  "});",
+                  "const images = urls.map((url, index) => ({ url, alt: 'Photo ' + (index + 1), position: index }));",
+                  "pm.collectionVariables.set('uploadedImagesJson', JSON.stringify(images));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "description": "Pick several JPEG, PNG or WebP files (up to 5 MiB each). To add more, add another row with the same key 'files'."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/uploads/product-images/batch",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "uploads", "product-images", "batch"]
+            },
+            "description": "Several files in the 'files' field, in one request. The urls come back in the order the files were sent. Every file is validated before any is stored; if a store upload fails the already stored files are removed and the answer is 503. Stores a ready-made images array in uploadedImagesJson for the next request."
+          }
+        },
+        {
+          "name": "Attach uploaded images to product (batch)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const expected = JSON.parse(pm.collectionVariables.get('uploadedImagesJson'));",
+                  "const images = pm.response.json().data.product.images;",
+                  "pm.test('gallery has the uploaded images in order', () => {",
+                  "  pm.expect(images.map((image) => image.url)).to.eql(expected.map((image) => image.url));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"images\": {{uploadedImagesJson}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "Run 'Upload product images (batch)' first. `images` REPLACES the whole gallery; the lowest position is the primary image."
+          }
+        },
+        {
+          "name": "Archive product (soft delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('archived, not deleted', () => pm.expect(pm.response.json().data.product.status).to.eql('archived'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "Soft delete: sets status to 'archived' (idempotent). The product disappears from the public API but stays visible to admins."
+          }
+        },
+        {
+          "name": "Admin negative cases",
+          "item": [
+            {
+              "name": "List - no token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status is 401', () => pm.response.to.have.status(401));"]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "products"]
+                }
+              }
+            },
+            {
+              "name": "List - customer token (403 FORBIDDEN)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                      "pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "products"]
+                },
+                "description": "Uses the customer token stored by Register/Login in the Auth folder."
+              }
+            },
+            {
+              "name": "Create - unknown brand and color (422)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                      "const paths = pm.response.json().error.details.map((detail) => detail.path);",
+                      "pm.test('lists every unknown reference', () => pm.expect(paths).to.include.members(['brand', 'variants.0.color']));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"gender\": \"men\",\n  \"basePrice\": 100000,\n  \"brand\": \"no-such-brand\",\n  \"category\": \"giay-chay-bo\",\n  \"translations\": { \"vi\": { \"name\": \"Sản phẩm lỗi\" } },\n  \"variants\": [{ \"sku\": \"BAD-1\", \"size\": \"42\", \"color\": \"neon\" }]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "products"]
+                }
+              }
+            },
+            {
+              "name": "Create - slug already used (409 PRODUCT_SLUG_TAKEN)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('code PRODUCT_SLUG_TAKEN', () => pm.expect(pm.response.json().error.code).to.eql('PRODUCT_SLUG_TAKEN'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"gender\": \"men\",\n  \"basePrice\": 100000,\n  \"brand\": \"aeroflex\",\n  \"category\": \"giay-chay-bo\",\n  \"translations\": { \"vi\": { \"name\": \"Trùng slug\", \"slug\": \"{{productSlug}}\" } }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "products"]
+                },
+                "description": "Needs the seed data: {{productSlug}} is an existing Vietnamese slug."
+              }
+            },
+            {
+              "name": "Create - invalid body (400 VALIDATION_ERROR)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"id\": \"11111111-1111-4111-8111-111111111111\",\n  \"gender\": \"men\",\n  \"basePrice\": -5,\n  \"brand\": \"aeroflex\",\n  \"category\": \"giay-chay-bo\",\n  \"translations\": {}\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "products"]
+                }
+              }
+            },
+            {
+              "name": "Get - unknown id (404 PRODUCT_NOT_FOUND)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                      "pm.test('code PRODUCT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('PRODUCT_NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/products/99999999-9999-4999-8999-999999999999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "products", "99999999-9999-4999-8999-999999999999"]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin brands (admin only)",
+      "description": "Run 'Login as admin' (folder Admin products) first. Brands have a name and a slug (derived from the name when omitted; slug changes alter public URLs). DELETE is a hard delete and answers 409 BRAND_IN_USE while products use the brand. Order: List -> Create -> Get -> Update -> Delete.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List brands",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands"]
+            },
+            "description": "All brands by name with productCount (any product status). Not paginated."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().data.items;",
+                  "pm.test('items is an array', () => pm.expect(items).to.be.an('array'));",
+                  "const used = items.find((brand) => brand.productCount > 0);",
+                  "if (used) { pm.collectionVariables.set('usedBrandId', used.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create brand",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands"]
+            },
+            "description": "Slug is derived from the name (unaccented, dashes). Send `slug` to set it explicitly; a taken slug answers 409 BRAND_SLUG_TAKEN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Brand {{$timestamp}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const brand = pm.response.json().data.brand;",
+                  "pm.test('slug derived and unused', () => { pm.expect(brand.slug).to.be.a('string'); pm.expect(brand.productCount).to.eql(0); });",
+                  "pm.collectionVariables.set('brandId', brand.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get brand",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands/{{brandId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands", "{{brandId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('is the created brand', () => pm.expect(pm.response.json().data.brand.id).to.eql(pm.collectionVariables.get('brandId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update brand",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands/{{brandId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands", "{{brandId}}"]
+            },
+            "description": "Partial update. Renaming keeps the slug; send `slug` to change it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Brand (renamed)\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('renamed', () => pm.expect(pm.response.json().data.brand.name).to.eql('Postman Brand (renamed)'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete brand (unused, 204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands/{{brandId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands", "{{brandId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete brand in use (409 BRAND_IN_USE)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands/{{usedBrandId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands", "{{usedBrandId}}"]
+            },
+            "description": "Run List brands first: it stores the id of a brand that products use."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is BRAND_IN_USE', () => pm.expect(pm.response.json().error.code).to.eql('BRAND_IN_USE'));",
+                  "pm.test('says how many products', () => pm.expect(pm.response.json().error.details[0].path).to.eql('products'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get unknown brand (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/brands/99999999-9999-4999-8999-999999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "brands", "99999999-9999-4999-8999-999999999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is BRAND_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('BRAND_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin categories (admin only)",
+      "description": "Two-level tree: a parent must be a top-level category, and a category that has sub-categories cannot get a parent (422 CATEGORY_PARENT_INVALID). Translations: `vi` required, `en` optional; slugs are derived from names when omitted. `parentId: null` makes a category top-level. DELETE is a hard delete: 409 CATEGORY_IN_USE while it has products or sub-categories. Order: Create top-level -> Create sub-category -> Invalid parent -> Update -> Move -> Delete sub-category -> Delete top-level.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories"]
+            },
+            "description": "Flat list with parentId, productCount, childCount and both languages. Not paginated."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().data.items;",
+                  "pm.test('items is an array', () => pm.expect(items).to.be.an('array'));",
+                  "const used = items.find((category) => category.productCount > 0);",
+                  "if (used) { pm.collectionVariables.set('usedCategoryId', used.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create top-level category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sortOrder\": 10,\n  \"translations\": {\n    \"vi\": {\n      \"name\": \"Danh mục thử {{$timestamp}}\"\n    },\n    \"en\": {\n      \"name\": \"Test category {{$timestamp}}\"\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const category = pm.response.json().data.category;",
+                  "pm.test('top-level with generated slugs', () => { pm.expect(category.parentId).to.eql(null); pm.expect(category.translations.vi.slug).to.be.a('string'); });",
+                  "pm.collectionVariables.set('categoryId', category.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create sub-category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentId\": \"{{categoryId}}\",\n  \"translations\": {\n    \"vi\": {\n      \"name\": \"Danh mục con {{$timestamp}}\"\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const category = pm.response.json().data.category;",
+                  "pm.test('parent set', () => pm.expect(category.parentId).to.eql(pm.collectionVariables.get('categoryId')));",
+                  "pm.collectionVariables.set('subCategoryId', category.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create category under a sub-category (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories"]
+            },
+            "description": "A sub-category cannot be a parent: the tree has two levels.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentId\": \"{{subCategoryId}}\",\n  \"translations\": {\n    \"vi\": {\n      \"name\": \"Cấp ba\"\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code is CATEGORY_PARENT_INVALID', () => pm.expect(pm.response.json().error.code).to.eql('CATEGORY_PARENT_INVALID'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories", "{{categoryId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has a child', () => pm.expect(pm.response.json().data.category.childCount).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update category",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories", "{{categoryId}}"]
+            },
+            "description": "Translations merge per language. A language that does not exist yet needs a `name`. `en: null` removes the English text. Renaming keeps the slug; send `slug` to change it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sortOrder\": 20,\n  \"translations\": {\n    \"vi\": {\n      \"name\": \"Danh mục đã đổi tên\"\n    },\n    \"en\": {\n      \"name\": \"Renamed category\"\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('renamed', () => pm.expect(pm.response.json().data.category.translations.vi.name).to.eql('Danh mục đã đổi tên'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Make the sub-category top-level",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{subCategoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories", "{{subCategoryId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentId\": null\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('top-level now', () => pm.expect(pm.response.json().data.category.parentId).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete sub-category (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{subCategoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories", "{{subCategoryId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete category (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories", "{{categoryId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete category in use (409 CATEGORY_IN_USE)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{usedCategoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "categories", "{{usedCategoryId}}"]
+            },
+            "description": "Run List categories first: it stores the id of a category that has products."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is CATEGORY_IN_USE', () => pm.expect(pm.response.json().error.code).to.eql('CATEGORY_IN_USE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin sports (admin only)",
+      "description": "Sports are translated text only (name + slug per language, `vi` required). DELETE is a hard delete: 409 SPORT_IN_USE while products are linked to the sport. Order: List -> Create -> Get -> Update -> Delete.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List sports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sports",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sports"]
+            },
+            "description": "Every sport with productCount and both languages. Not paginated."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('items is an array', () => pm.expect(pm.response.json().data.items).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create sport",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sports",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sports"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"translations\": {\n    \"vi\": {\n      \"name\": \"Môn thử {{$timestamp}}\"\n    },\n    \"en\": {\n      \"name\": \"Test sport {{$timestamp}}\"\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const sport = pm.response.json().data.sport;",
+                  "pm.test('slugs generated', () => { pm.expect(sport.translations.vi.slug).to.be.a('string'); pm.expect(sport.translations.en.slug).to.be.a('string'); });",
+                  "pm.collectionVariables.set('sportId', sport.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get sport",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sports/{{sportId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sports", "{{sportId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update sport",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sports/{{sportId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sports", "{{sportId}}"]
+            },
+            "description": "`en: null` removes the English translation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"translations\": {\n    \"vi\": {\n      \"name\": \"Môn đã đổi tên\"\n    },\n    \"en\": null\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('English removed', () => pm.expect(pm.response.json().data.sport.translations.en).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete sport (unused, 204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sports/{{sportId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sports", "{{sportId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get unknown sport (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sports/99999999-9999-4999-8999-999999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sports", "99999999-9999-4999-8999-999999999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is SPORT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('SPORT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin colors (admin only)",
+      "description": "Colors are addressed by their `code` (lowercase letters, digits and dashes), which variants refer to, so it can NEVER change after creation (422 COLOR_CODE_IMMUTABLE). `hex` is #RRGGBB (stored upper-case, null clears it); `labels.vi` is required, `labels.en` optional (`null` removes it). DELETE is a hard delete: 409 COLOR_IN_USE while variants use the color. Order: List -> Create -> Get -> Update -> Change code (422) -> Delete.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List colors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors"]
+            },
+            "description": "Every color with hex, labels and variantCount. Not paginated."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('items is an array', () => pm.expect(pm.response.json().data.items).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create color",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"pm-{{$timestamp}}\",\n  \"hex\": \"#008080\",\n  \"labels\": {\n    \"vi\": \"Xanh ngọc\",\n    \"en\": \"Teal\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const color = pm.response.json().data.color;",
+                  "pm.test('created', () => { pm.expect(color.hex).to.eql('#008080'); pm.expect(color.variantCount).to.eql(0); });",
+                  "pm.collectionVariables.set('colorCode', color.code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get color",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors/{{colorCode}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors", "{{colorCode}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update color",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors/{{colorCode}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors", "{{colorCode}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hex\": \"#14b8a6\",\n  \"labels\": {\n    \"vi\": \"Xanh ngọc lam\",\n    \"en\": null\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const color = pm.response.json().data.color;",
+                  "pm.test('updated', () => { pm.expect(color.hex).to.eql('#14B8A6'); pm.expect(color.labels.en).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change color code (422 COLOR_CODE_IMMUTABLE)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors/{{colorCode}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors", "{{colorCode}}"]
+            },
+            "description": "The code is the key variants refer to; create a new color instead.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"another-code\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code is COLOR_CODE_IMMUTABLE', () => pm.expect(pm.response.json().error.code).to.eql('COLOR_CODE_IMMUTABLE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create color with a taken code (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{colorCode}}\",\n  \"labels\": {\n    \"vi\": \"Trùng\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is COLOR_CODE_TAKEN', () => pm.expect(pm.response.json().error.code).to.eql('COLOR_CODE_TAKEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete color (unused, 204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors/{{colorCode}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors", "{{colorCode}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete color in use (409 COLOR_IN_USE)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/colors/black",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "colors", "black"]
+            },
+            "description": "Needs the seed data: variants use 'black'."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is COLOR_IN_USE', () => pm.expect(pm.response.json().error.code).to.eql('COLOR_IN_USE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin catalog options (admin only)",
+      "description": "Everything the product form offers in its drop-downs, whatever the product status.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Get form options",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/catalog/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "catalog", "options"]
+            },
+            "description": "brands [{id,name,slug}], categories tree (vi + en names and slugs, children), sports, colors, sizes in use (ordered), genders, statuses and the admin product sorts. Unlike GET /catalog/filters it also lists brands/categories/sports/colors/sizes that only draft/archived products (or none) use. Sizes are free text: edit them through PATCH /admin/products/:id variants."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('has every list', () => ['brands', 'categories', 'sports', 'colors', 'sizes', 'genders', 'statuses', 'sorts'].forEach((key) => pm.expect(data[key]).to.be.an('array')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
