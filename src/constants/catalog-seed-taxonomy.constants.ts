@@ -1,45 +1,42 @@
 /**
  * Sample sport-fashion taxonomy (brands, sports, categories, colors) used by
  * `npm run db:seed` (development/demo data only). Everything is fictional.
- * Every translated entity carries both Vietnamese (full diacritics) and English text.
+ * Text is Vietnamese (full diacritics).
  */
-import type { Locale, ProductGender } from './catalog.constants.js';
-
-/** One text per supported language. */
-export type Localized = Readonly<Record<Locale, string>>;
+import type { ProductGender } from './catalog.constants.js';
 
 export interface SeedBrand {
   readonly name: string;
   readonly slug: string;
 }
 
-/** A translated entity. `key` is a stable id used only to link seed rows together. */
-export interface SeedTranslated {
+/** An entity with a name and a slug. `key` is a stable id used only to link seed rows together. */
+export interface SeedNamed {
   readonly key: string;
-  readonly name: Localized;
-  readonly slug: Localized;
+  readonly name: string;
+  readonly slug: string;
 }
 
-export type SeedSport = SeedTranslated;
+export type SeedSport = SeedNamed;
 
-export interface SeedCategory extends SeedTranslated {
+export interface SeedCategory extends SeedNamed {
   /** `key` of the parent category; omitted for top-level categories. */
   readonly parent?: string;
   readonly sortOrder: number;
 }
 
 export interface SeedColor {
-  /** Stable language-neutral code stored on variants, e.g. `black`. */
+  /** Stable code stored on variants, e.g. `black`. */
   readonly code: string;
   readonly hex: string;
-  readonly label: Localized;
+  readonly label: string;
 }
 
 export interface SeedProduct {
-  readonly name: Localized;
-  /** The Vietnamese slug identifies the product when the seeder re-runs. */
-  readonly slug: Localized;
-  readonly description: Localized;
+  readonly name: string;
+  /** The slug identifies the product when the seeder re-runs. */
+  readonly slug: string;
+  readonly description: string;
   /** Brand slug. */
   readonly brand: string;
   /** Category `key`. */
@@ -66,12 +63,12 @@ export const SEED_STOCK = Object.freeze({
 } as const);
 
 export const SEED_COLOR_PALETTE = Object.freeze({
-  BLACK: { code: 'black', hex: '#111111', label: { vi: 'Đen', en: 'Black' } },
-  WHITE: { code: 'white', hex: '#FFFFFF', label: { vi: 'Trắng', en: 'White' } },
-  BLUE: { code: 'blue', hex: '#1E40AF', label: { vi: 'Xanh dương', en: 'Blue' } },
-  RED: { code: 'red', hex: '#DC2626', label: { vi: 'Đỏ', en: 'Red' } },
-  GRAY: { code: 'gray', hex: '#6B7280', label: { vi: 'Xám', en: 'Gray' } },
-  GREEN: { code: 'green', hex: '#16A34A', label: { vi: 'Xanh lá', en: 'Green' } },
+  BLACK: { code: 'black', hex: '#111111', label: 'Đen' },
+  WHITE: { code: 'white', hex: '#FFFFFF', label: 'Trắng' },
+  BLUE: { code: 'blue', hex: '#1E40AF', label: 'Xanh dương' },
+  RED: { code: 'red', hex: '#DC2626', label: 'Đỏ' },
+  GRAY: { code: 'gray', hex: '#6B7280', label: 'Xám' },
+  GREEN: { code: 'green', hex: '#16A34A', label: 'Xanh lá' },
 } as const satisfies Record<string, SeedColor>);
 
 export const SEED_COLORS: readonly SeedColor[] = Object.freeze(Object.values(SEED_COLOR_PALETTE));
@@ -90,25 +87,25 @@ export const SEED_BRANDS: readonly SeedBrand[] = Object.freeze([
 export const SEED_SPORTS: readonly SeedSport[] = Object.freeze([
   {
     key: 'running',
-    name: { vi: 'Chạy bộ', en: 'Running' },
-    slug: { vi: 'chay-bo', en: 'running' },
+    name: 'Chạy bộ',
+    slug: 'chay-bo',
   },
   {
     key: 'football',
-    name: { vi: 'Bóng đá', en: 'Football' },
-    slug: { vi: 'bong-da', en: 'football' },
+    name: 'Bóng đá',
+    slug: 'bong-da',
   },
-  { key: 'gym', name: { vi: 'Gym', en: 'Gym' }, slug: { vi: 'gym', en: 'gym' } },
-  { key: 'yoga', name: { vi: 'Yoga', en: 'Yoga' }, slug: { vi: 'yoga', en: 'yoga' } },
+  { key: 'gym', name: 'Gym', slug: 'gym' },
+  { key: 'yoga', name: 'Yoga', slug: 'yoga' },
   {
     key: 'swimming',
-    name: { vi: 'Bơi lội', en: 'Swimming' },
-    slug: { vi: 'boi-loi', en: 'swimming' },
+    name: 'Bơi lội',
+    slug: 'boi-loi',
   },
   {
     key: 'basketball',
-    name: { vi: 'Bóng rổ', en: 'Basketball' },
-    slug: { vi: 'bong-ro', en: 'basketball' },
+    name: 'Bóng rổ',
+    slug: 'bong-ro',
   },
 ]);
 
@@ -116,88 +113,88 @@ export const SEED_SPORTS: readonly SeedSport[] = Object.freeze([
 export const SEED_CATEGORIES: readonly SeedCategory[] = Object.freeze([
   {
     key: 'shoes',
-    name: { vi: 'Giày', en: 'Shoes' },
-    slug: { vi: 'giay', en: 'shoes' },
+    name: 'Giày',
+    slug: 'giay',
     sortOrder: 1,
   },
   {
     key: 'tops',
-    name: { vi: 'Áo', en: 'Tops' },
-    slug: { vi: 'ao', en: 'tops' },
+    name: 'Áo',
+    slug: 'ao',
     sortOrder: 2,
   },
   {
     key: 'bottoms',
-    name: { vi: 'Quần', en: 'Bottoms' },
-    slug: { vi: 'quan', en: 'bottoms' },
+    name: 'Quần',
+    slug: 'quan',
     sortOrder: 3,
   },
   {
     key: 'accessories',
-    name: { vi: 'Phụ kiện', en: 'Accessories' },
-    slug: { vi: 'phu-kien', en: 'accessories' },
+    name: 'Phụ kiện',
+    slug: 'phu-kien',
     sortOrder: 4,
   },
   {
     key: 'running-shoes',
-    name: { vi: 'Giày chạy bộ', en: 'Running shoes' },
-    slug: { vi: 'giay-chay-bo', en: 'running-shoes' },
+    name: 'Giày chạy bộ',
+    slug: 'giay-chay-bo',
     parent: 'shoes',
     sortOrder: 1,
   },
   {
     key: 'football-boots',
-    name: { vi: 'Giày bóng đá', en: 'Football boots' },
-    slug: { vi: 'giay-bong-da', en: 'football-boots' },
+    name: 'Giày bóng đá',
+    slug: 'giay-bong-da',
     parent: 'shoes',
     sortOrder: 2,
   },
   {
     key: 'training-shoes',
-    name: { vi: 'Giày tập gym', en: 'Training shoes' },
-    slug: { vi: 'giay-tap-gym', en: 'training-shoes' },
+    name: 'Giày tập gym',
+    slug: 'giay-tap-gym',
     parent: 'shoes',
     sortOrder: 3,
   },
   {
     key: 'sports-t-shirts',
-    name: { vi: 'Áo thun thể thao', en: 'Sports T-shirts' },
-    slug: { vi: 'ao-thun-the-thao', en: 'sports-t-shirts' },
+    name: 'Áo thun thể thao',
+    slug: 'ao-thun-the-thao',
     parent: 'tops',
     sortOrder: 1,
   },
   {
     key: 'jackets',
-    name: { vi: 'Áo khoác', en: 'Jackets' },
-    slug: { vi: 'ao-khoac', en: 'jackets' },
+    name: 'Áo khoác',
+    slug: 'ao-khoac',
     parent: 'tops',
     sortOrder: 2,
   },
   {
     key: 'shorts',
-    name: { vi: 'Quần short', en: 'Shorts' },
-    slug: { vi: 'quan-short', en: 'shorts' },
+    name: 'Quần short',
+    slug: 'quan-short',
     parent: 'bottoms',
     sortOrder: 1,
   },
   {
     key: 'leggings',
-    name: { vi: 'Quần legging', en: 'Leggings' },
-    slug: { vi: 'quan-legging', en: 'leggings' },
+    name: 'Quần legging',
+    slug: 'quan-legging',
     parent: 'bottoms',
     sortOrder: 2,
   },
   {
     key: 'socks',
-    name: { vi: 'Tất', en: 'Socks' },
-    slug: { vi: 'tat', en: 'socks' },
+    name: 'Tất',
+    slug: 'tat',
     parent: 'accessories',
     sortOrder: 1,
   },
   {
     key: 'bags',
-    name: { vi: 'Balo & túi', en: 'Backpacks & bags' },
-    slug: { vi: 'balo-tui', en: 'backpacks-bags' },
+    name: 'Balo & túi',
+    slug: 'balo-tui',
     parent: 'accessories',
     sortOrder: 2,
   },

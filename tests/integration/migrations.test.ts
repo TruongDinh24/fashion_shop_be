@@ -4,7 +4,7 @@
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB_PATHS } from '../../src/constants/app.constants.js';
-import { CATALOG_SEARCH, LOCALES } from '../../src/constants/catalog.constants.js';
+import { CATALOG_SEARCH } from '../../src/constants/catalog.constants.js';
 import { createDatabase } from '../../src/db/client.js';
 import { createTestApp, type TestApp } from '../helpers/test-app.js';
 
@@ -21,7 +21,7 @@ interface ColumnRow {
   readonly column_name: string;
 }
 
-const TRANSLATION_TABLES = Object.freeze([
+const REMOVED_TABLES = Object.freeze([
   'category_translations',
   'color_translations',
   'product_translations',
@@ -71,56 +71,51 @@ describe('database migrations', () => {
     expect(folded.rows).toEqual([{ folded: 'Duong chay bo' }]);
   });
 
-  it('puts the full-text index on product_translations and drops the legacy one', async () => {
+  it('puts the full-text index on products and drops the translations one', async () => {
     await migrate(createDatabase(testApp.pool), { migrationsFolder: DB_PATHS.MIGRATIONS });
 
     const indexes = await testApp.pool.query<IndexRow>(
       'SELECT tablename, indexname FROM pg_indexes WHERE indexname = ANY($1)',
-      [[CATALOG_SEARCH.INDEX_NAME, CATALOG_SEARCH.LEGACY_INDEX_NAME]],
+      [[CATALOG_SEARCH.INDEX_NAME, CATALOG_SEARCH.TRANSLATIONS_INDEX_NAME]],
     );
 
-    expect(indexes.rows).toEqual([
-      { tablename: 'product_translations', indexname: CATALOG_SEARCH.INDEX_NAME },
-    ]);
+    expect(indexes.rows).toEqual([{ tablename: 'products', indexname: CATALOG_SEARCH.INDEX_NAME }]);
   });
 
-  it('creates the translation tables and the locale enum', async () => {
+  it('has no translation tables, locale enum or orders.locale any more', async () => {
     await migrate(createDatabase(testApp.pool), { migrationsFolder: DB_PATHS.MIGRATIONS });
 
     const tables = await testApp.pool.query<{ table_name: string }>(
-      'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_name = ANY($2) ORDER BY table_name',
-      ['public', [...TRANSLATION_TABLES, 'colors']],
+      'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_name = ANY($2)',
+      ['public', [...REMOVED_TABLES]],
     );
-    const locales = await testApp.pool.query<{ enumlabel: string }>(
-      "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'locale' ORDER BY e.enumsortorder",
+    const locales = await testApp.pool.query(
+      "SELECT 1 FROM pg_type WHERE typname = 'locale' AND typnamespace = 'public'::regnamespace",
     );
 
-    expect(tables.rows.map((row) => row.table_name)).toEqual(
-      [...TRANSLATION_TABLES, 'colors'].sort(),
-    );
-    expect(locales.rows.map((row) => row.enumlabel)).toEqual([...LOCALES]);
+    expect(tables.rows).toEqual([]);
+    expect(locales.rowCount).toBe(0);
+    expect(await columnsOf('orders')).not.toContain('locale');
   });
 
-  it('moves language-dependent columns out of the base tables', async () => {
+  it('keeps name, slug, description and label on the base tables', async () => {
     await migrate(createDatabase(testApp.pool), { migrationsFolder: DB_PATHS.MIGRATIONS });
 
-    const [productColumns, categoryColumns, sportColumns, variantColumns] = await Promise.all([
-      columnsOf('products'),
-      columnsOf('categories'),
-      columnsOf('sports'),
-      columnsOf('product_variants'),
-    ]);
+    const [productColumns, categoryColumns, sportColumns, colorColumns, variantColumns] =
+      await Promise.all([
+        columnsOf('products'),
+        columnsOf('categories'),
+        columnsOf('sports'),
+        columnsOf('colors'),
+        columnsOf('product_variants'),
+      ]);
 
-    expect(productColumns).not.toEqual(expect.arrayContaining(['name']));
-    expect(productColumns).not.toEqual(expect.arrayContaining(['slug']));
-    expect(productColumns).not.toEqual(expect.arrayContaining(['description']));
-    expect(categoryColumns).not.toEqual(expect.arrayContaining(['name']));
-    expect(categoryColumns).not.toEqual(expect.arrayContaining(['slug']));
-    expect(sportColumns).not.toEqual(expect.arrayContaining(['name']));
-    expect(sportColumns).not.toEqual(expect.arrayContaining(['slug']));
+    expect(productColumns).toEqual(expect.arrayContaining(['name', 'slug', 'description']));
+    expect(categoryColumns).toEqual(expect.arrayContaining(['name', 'slug']));
+    expect(sportColumns).toEqual(expect.arrayContaining(['name', 'slug']));
+    expect(colorColumns).toEqual(expect.arrayContaining(['code', 'label', 'hex']));
     expect(variantColumns).toEqual(expect.arrayContaining(['color_code']));
-    expect(variantColumns).not.toEqual(expect.arrayContaining(['color']));
-    expect(variantColumns).not.toEqual(expect.arrayContaining(['color_hex']));
+    expect(variantColumns).not.toContain('color');
   });
 
   it('is idempotent when run twice', async () => {

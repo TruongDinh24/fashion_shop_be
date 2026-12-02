@@ -22,7 +22,6 @@ import {
   CATEGORY_SLUGS,
   COLOR_CODES,
   PRODUCT_SLUGS,
-  PRODUCT_SLUGS_EN,
   PUBLIC_PRODUCT_SLUGS_NEWEST_FIRST,
   SPORT_SLUGS,
 } from '../helpers/catalog-fixture-data.js';
@@ -102,11 +101,9 @@ describe('admin product reads (real database)', () => {
       );
     });
 
-    it('also matches the English name and the slug', async () => {
-      const byEnglishName = await list(`?q=${encodeURIComponent('gym t-shirt')}`);
+    it('also matches the slug', async () => {
       const bySlug = await list(`?q=${PRODUCT_SLUGS.FOOTBALL_SHORTS}`);
 
-      expect(byEnglishName.items.map((item) => item.slug)).toEqual([PRODUCT_SLUGS.GYM_TEE]);
       expect(bySlug.items.map((item) => item.slug)).toEqual([PRODUCT_SLUGS.FOOTBALL_SHORTS]);
     });
 
@@ -149,11 +146,11 @@ describe('admin product reads (real database)', () => {
       });
     });
 
-    it('shows names in the requested language, falling back to Vietnamese', async () => {
+    it('ignores a leftover ?lang parameter', async () => {
       const data = await list('?lang=en');
 
       const bySlug = new Map(data.items.map((item) => [item.slug, item.name]));
-      expect(bySlug.get(PRODUCT_SLUGS_EN.GYM_TEE)).toBe('Gym T-Shirt');
+      expect(bySlug.get(PRODUCT_SLUGS.GYM_TEE)).toBe('Áo thun tập gym');
       expect(bySlug.get(PRODUCT_SLUGS.SOCKS)).toBe('Tất thể thao');
     });
 
@@ -187,7 +184,7 @@ describe('admin product reads (real database)', () => {
       return (response.body as AdminDetailBody).data.product;
     }
 
-    it('returns the raw editing view: every translation, variant (with raw price), image, sport', async () => {
+    it('returns the raw editing view: text, variants (with raw price), images, sports', async () => {
       const product = await detail(PRODUCT_SLUGS.RUNNING_SHOE);
 
       expect(product).toMatchObject({
@@ -195,10 +192,9 @@ describe('admin product reads (real database)', () => {
         basePrice: 1_500_000,
         brand: { slug: BRAND_SLUGS.AEROFLEX },
         category: { slug: CATEGORY_SLUGS.RUNNING_SHOES },
-        translations: {
-          vi: { name: 'Giày chạy bộ Aero 1', slug: PRODUCT_SLUGS.RUNNING_SHOE },
-          en: { name: 'Aero 1 Running Shoes', slug: PRODUCT_SLUGS_EN.RUNNING_SHOE },
-        },
+        name: 'Giày chạy bộ Aero 1',
+        slug: PRODUCT_SLUGS.RUNNING_SHOE,
+        description: 'Giày nhẹ và êm cho chạy đường dài',
       });
       expect(product.sports.map((sport) => sport.slug)).toEqual([SPORT_SLUGS.RUNNING]);
 
@@ -213,10 +209,10 @@ describe('admin product reads (real database)', () => {
       expect(product.images.map((image) => image.alt)).toEqual(['', 'Mặt bên giày Aero 1']);
     });
 
-    it('returns null for a missing English translation', async () => {
+    it('returns an empty description and no variants for a bare product', async () => {
       const product = await detail(PRODUCT_SLUGS.SOCKS);
 
-      expect(product.translations.en).toBeNull();
+      expect(product.description).toBe('');
       expect(product.variants).toEqual([]);
     });
 

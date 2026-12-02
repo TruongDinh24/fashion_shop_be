@@ -9,6 +9,7 @@ import type { Database } from '../../db/client.js';
 import { productSports, sports } from '../../db/schema/index.js';
 import { toCountMap } from './admin-catalog.counts.js';
 import type { AdminSportsRepository } from './admin-catalog.entity-services.js';
+import { createNameSlugRules } from './admin-catalog.name-slug.js';
 import {
   inUseError,
   requireValue,
@@ -17,15 +18,8 @@ import {
   type ConflictInfo,
   type UniqueConflicts,
 } from './admin-catalog.transaction.js';
-import {
-  applyTranslationPatch,
-  groupTranslations,
-  insertTranslations,
-  NO_TRANSLATIONS,
-} from './admin-catalog.translations.js';
 import type { Queryable } from './admin-catalog.types.js';
 import type { AdminSportView } from './admin-sports.types.js';
-import { sportTranslationStore } from './admin-sports.translations.js';
 
 const SLUG_TAKEN: ConflictInfo = {
   code: ERROR_CODES.SPORT_SLUG_TAKEN,
@@ -35,15 +29,27 @@ const IN_USE: ConflictInfo = {
   code: ERROR_CODES.SPORT_IN_USE,
   message: ADMIN_CATALOG_MESSAGES.SPORT_IN_USE,
 };
+const nameRules = createNameSlugRules({
+  table: sports,
+  id: sports.id,
+  name: sports.name,
+  slug: sports.slug,
+  nameTaken: {
+    code: ERROR_CODES.SPORT_NAME_TAKEN,
+    message: ADMIN_CATALOG_MESSAGES.SPORT_NAME_TAKEN,
+  },
+});
 const UNIQUE_CONFLICTS: UniqueConflicts = new Map([
   [CATALOG_UNIQUE_CONSTRAINTS.SPORT_SLUG, SLUG_TAKEN],
+  // A concurrent write of the same name slips past the explicit check; the index answers the same 409.
+  [CATALOG_UNIQUE_CONSTRAINTS.SPORT_NAME, nameRules.nameConflict],
 ]);
 
-/** Sports with their usage count and both languages; one sport when `id` is given. */
+/** Sports with their usage count; one sport when `id` is given. */
 async function loadViews(db: Queryable, id?: string): Promise<readonly AdminSportView[]> {
-  const [rows, productCounts, translationRows] = await Promise.all([
+  const [rows, productCounts] = await Promise.all([
     db
-      .select({ id: sports.id, createdAt: sports.createdAt })
+      .select({ id: sports.id, name: sports.name, slug: sports.slug, createdAt: sports.createdAt })
       .from(sports)
       .where(id === undefined ? undefined : eq(sports.id, id))
       .orderBy(asc(sports.createdAt), asc(sports.id)),
@@ -52,17 +58,9 @@ async function loadViews(db: Queryable, id?: string): Promise<readonly AdminSpor
       .from(productSports)
       .groupBy(productSports.sportId)
       .then(toCountMap),
-    sportTranslationStore.listRows(db, id),
   ]);
-  const translations = groupTranslations(translationRows);
 
-  return rows.map((row) =>
-    Object.freeze({
-      ...row,
-      productCount: productCounts.get(row.id) ?? 0,
-      translations: translations.get(row.id) ?? NO_TRANSLATIONS,
-    }),
-  );
+  return rows.map((row) => Object.freeze({ ...row, productCount: productCounts.get(row.id) ?? 0 }));
 }
 
 async function lockSport(db: Queryable, id: string): Promise<boolean> {
@@ -86,10 +84,13 @@ export function createAdminSportsRepository(db: Database): AdminSportsRepository
 
     async create(input) {
       return runCatalogWrite(db, UNIQUE_CONFLICTS, async (tx) => {
-        const [created] = await tx.insert(sports).values({}).returning({ id: sports.id });
-        const id = requireValue(created?.id);
-        await insertTranslations(sportTranslationStore, tx, id, input.translations);
-        return id;
+        await nameRules.assertNameAvailable(tx, input.name);
+        const slug = input.slug ?? (await nameRules.availableSlug(tx, input.name));
+        const [created] = await tx
+          .insert(sports)
+          .values({ name: input.name, slug })
+          .returning({ id: sports.id });
+        return requireValue(created?.id);
       });
     },
 
@@ -98,7 +99,16 @@ export function createAdminSportsRepository(db: Database): AdminSportsRepository
         if (!(await lockSport(tx, id))) {
           return false;
         }
-        await applyTranslationPatch(sportTranslationStore, tx, id, patch.translations);
+        if (patch.name !== undefined) {
+          await nameRules.assertNameAvailable(tx, patch.name, id);
+        }
+        await tx
+          .update(sports)
+          .set({
+            ...(patch.name === undefined ? {} : { name: patch.name }),
+            ...(patch.slug === undefined ? {} : { slug: patch.slug }),
+          })
+          .where(eq(sports.id, id));
         return true;
       });
     },

@@ -3,24 +3,36 @@ import { ADMIN_CATALOG_MESSAGES } from '../../constants/admin-catalog.constants.
 import {
   hasAnyValue,
   idParamsSchema,
+  isSlugDerivable,
+  nameSchema,
+  SLUG_DERIVABLE,
+  slugSchema,
   sortOrderSchema,
-  translationsPatchSchema,
-  translationsSchema,
 } from './admin-catalog.schemas.js';
 
-/** POST /admin/categories body. `parentId` is the id of a top-level category (two levels only). */
-export const createCategoryBodySchema = z.strictObject({
-  parentId: z.uuid().nullable().optional(),
-  sortOrder: sortOrderSchema.default(0),
-  translations: translationsSchema,
-});
+/**
+ * POST /admin/categories body. `parentId` is the id of a top-level category (two levels only).
+ * The slug is derived from the name when omitted.
+ */
+export const createCategoryBodySchema = z
+  .strictObject({
+    parentId: z.uuid().nullable().optional(),
+    sortOrder: sortOrderSchema.default(0),
+    name: nameSchema,
+    slug: slugSchema.optional(),
+  })
+  .refine(isSlugDerivable, SLUG_DERIVABLE);
 
-/** PATCH /admin/categories/:id body. `parentId: null` moves a category to the top level. */
+/**
+ * PATCH /admin/categories/:id body. `parentId: null` moves a category to the top level. Renaming
+ * keeps the slug (public URLs stay stable).
+ */
 export const updateCategoryBodySchema = z
   .strictObject({
     parentId: z.uuid().nullable().optional(),
     sortOrder: sortOrderSchema.optional(),
-    translations: translationsPatchSchema.optional(),
+    name: nameSchema.optional(),
+    slug: slugSchema.optional(),
   })
   .refine(hasAnyValue, { message: ADMIN_CATALOG_MESSAGES.EMPTY_UPDATE });
 

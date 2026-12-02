@@ -45,34 +45,31 @@ describe('admin catalog options (real database)', () => {
     expect(data.brands[0]?.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('returns the category tree with both languages and the ids parents are set by', async () => {
+  it('returns the category tree with the ids parents are set by', async () => {
     const data = await options();
 
-    expect(data.categories.map((category) => category.translations.vi.slug)).toEqual([
+    expect(data.categories.map((category) => category.slug)).toEqual([
       CATEGORY_SLUGS.SHOES,
       CATEGORY_SLUGS.APPAREL,
     ]);
     const shoes = data.categories[0];
-    expect(shoes?.translations.en?.name).toBe('Shoes');
-    expect(shoes?.children.map((child) => child.translations.vi.slug)).toEqual([
-      CATEGORY_SLUGS.RUNNING_SHOES,
-    ]);
+    expect(shoes?.name).toBe('Giày');
+    expect(shoes?.children.map((child) => child.slug)).toEqual([CATEGORY_SLUGS.RUNNING_SHOES]);
     expect(data.categories[1]?.children).toEqual([]);
   });
 
-  it('returns every sport, including one without an English translation', async () => {
+  it('returns every sport, including one no product uses', async () => {
     const data = await options();
 
-    const slugs = data.sports.map((sport) => sport.translations.vi.slug);
+    const slugs = data.sports.map((sport) => sport.slug);
     expect(slugs).toHaveLength(3);
     expect(slugs).toContain(SPORT_SLUGS.BADMINTON);
-    expect(
-      data.sports.find((sport) => sport.translations.vi.slug === SPORT_SLUGS.BADMINTON)
-        ?.translations.en,
-    ).toBeNull();
+    expect(data.sports.find((sport) => sport.slug === SPORT_SLUGS.BADMINTON)?.name).toBe(
+      'Cầu lông',
+    );
   });
 
-  it('returns colors with swatch and both labels', async () => {
+  it('returns colors with swatch and label', async () => {
     const data = await options();
 
     expect(data.colors.map((color) => color.code)).toEqual([
@@ -82,8 +79,8 @@ describe('admin catalog options (real database)', () => {
     ]);
     expect(data.colors[0]).toEqual({
       code: COLOR_CODES.BLACK,
+      label: 'Đen',
       hex: '#111111',
-      labels: { vi: 'Đen', en: 'Black' },
     });
   });
 

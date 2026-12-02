@@ -83,6 +83,11 @@ export function isForeignKeyViolation(error: unknown): boolean {
   return findDatabaseError(error)?.code === PG_ERROR_CODES.FOREIGN_KEY_VIOLATION;
 }
 
+/** True when the error is (or wraps) a PostgreSQL CHECK-constraint violation. */
+export function isCheckViolation(error: unknown): boolean {
+  return findDatabaseError(error)?.code === PG_ERROR_CODES.CHECK_VIOLATION;
+}
+
 /** Name of the violated constraint when the error is (or wraps) a unique violation. */
 export function getUniqueViolationConstraint(error: unknown): string | undefined {
   const databaseError = findDatabaseError(error);

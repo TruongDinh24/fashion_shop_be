@@ -16,8 +16,6 @@ import type {
   AdminColorsRepository,
   AdminSportsRepository,
 } from './admin-catalog.entity-services.js';
-import type { NameSlugTranslations } from './admin-catalog.types.js';
-import type { ColorLabels } from './admin-colors.types.js';
 
 export interface BrandOption {
   readonly id: string;
@@ -27,7 +25,8 @@ export interface BrandOption {
 
 export interface CategoryOptionChild {
   readonly id: string;
-  readonly translations: NameSlugTranslations;
+  readonly name: string;
+  readonly slug: string;
 }
 
 export interface CategoryOption extends CategoryOptionChild {
@@ -37,13 +36,14 @@ export interface CategoryOption extends CategoryOptionChild {
 
 export interface SportOption {
   readonly id: string;
-  readonly translations: NameSlugTranslations;
+  readonly name: string;
+  readonly slug: string;
 }
 
 export interface ColorOption {
   readonly code: string;
+  readonly label: string;
   readonly hex: string | null;
-  readonly labels: ColorLabels;
 }
 
 /** Everything the admin product form offers in its drop-downs, whatever the product status. */
@@ -78,7 +78,7 @@ export interface AdminCatalogOptionsDependencies {
 }
 
 function toChild(view: AdminCategoryView): CategoryOptionChild {
-  return Object.freeze({ id: view.id, translations: view.translations });
+  return Object.freeze({ id: view.id, name: view.name, slug: view.slug });
 }
 
 /**
@@ -131,10 +131,10 @@ export function createAdminCatalogOptionsService(
         ),
         categories: buildCategoryOptionTree(categories),
         sports: sports.map((sport) =>
-          Object.freeze({ id: sport.id, translations: sport.translations }),
+          Object.freeze({ id: sport.id, name: sport.name, slug: sport.slug }),
         ),
         colors: colors.map((color) =>
-          Object.freeze({ code: color.code, hex: color.hex, labels: color.labels }),
+          Object.freeze({ code: color.code, label: color.label, hex: color.hex }),
         ),
         sizes: sortSizes(sizes),
         genders: PRODUCT_GENDERS,

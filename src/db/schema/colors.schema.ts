@@ -1,22 +1,9 @@
-import { pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
-import { localeEnum } from './locale.schema.js';
+import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
-/** Language-neutral color palette. `code` is the stable key variants point at (e.g. `black`). */
+/** Color palette. `code` is the stable key variants point at (e.g. `black`); `label` is shown. */
 export const colors = pgTable('colors', {
   code: text('code').primaryKey(),
+  label: text('label').notNull(),
   hex: text('hex'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
-
-/** Display label of a color per language (`black` -> "Đen" / "Black"). */
-export const colorTranslations = pgTable(
-  'color_translations',
-  {
-    colorCode: text('color_code')
-      .notNull()
-      .references(() => colors.code, { onDelete: 'cascade' }),
-    locale: localeEnum('locale').notNull(),
-    label: text('label').notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.colorCode, table.locale] })],
-);

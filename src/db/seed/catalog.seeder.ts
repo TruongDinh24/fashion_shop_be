@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm';
 import {
   SEED_IMAGE_BASE_URL,
   SEED_IMAGE_EXTENSION,
@@ -7,19 +6,9 @@ import {
   SEED_STOCK,
   type SeedProduct,
 } from '../../constants/catalog-seed.constants.js';
-import {
-  DEFAULT_LOCALE,
-  LOCALES,
-  PUBLIC_PRODUCT_STATUS,
-} from '../../constants/catalog.constants.js';
+import { PUBLIC_PRODUCT_STATUS } from '../../constants/catalog.constants.js';
 import type { Database } from '../client.js';
-import {
-  productImages,
-  productSports,
-  productTranslations,
-  productVariants,
-  products,
-} from '../schema/index.js';
+import { productImages, productSports, productVariants, products } from '../schema/index.js';
 import {
   requireId,
   upsertTaxonomy,
@@ -45,7 +34,7 @@ function buildVariants(product: SeedProduct, productId: string, productIndex: nu
   );
   return combinations.map(({ color, size }, variantIndex) => ({
     productId,
-    sku: `${product.slug[DEFAULT_LOCALE]}-${size}-${color.code}`.toLowerCase(),
+    sku: `${product.slug}-${size}-${color.code}`.toLowerCase(),
     size,
     colorCode: color.code,
     price: product.premiumColor?.code === color.code ? product.premiumColor.price : null,
@@ -53,11 +42,11 @@ function buildVariants(product: SeedProduct, productId: string, productIndex: nu
   }));
 }
 
-/** No alt text is stored: the API describes images with the product name in the requested language. */
+/** No alt text is stored: the API describes images with the product name. */
 function buildImages(product: SeedProduct, productId: string) {
   return Array.from({ length: SEED_IMAGES_PER_PRODUCT }, (_, position) => ({
     productId,
-    url: `${SEED_IMAGE_BASE_URL}/${product.slug[DEFAULT_LOCALE]}-${position + 1}${SEED_IMAGE_EXTENSION}`,
+    url: `${SEED_IMAGE_BASE_URL}/${product.slug}-${position + 1}${SEED_IMAGE_EXTENSION}`,
     position,
   }));
 }
@@ -71,6 +60,9 @@ async function insertProduct(
   const [inserted] = await tx
     .insert(products)
     .values({
+      name: product.name,
+      slug: product.slug,
+      description: product.description,
       gender: product.gender,
       status: PUBLIC_PRODUCT_STATUS,
       basePrice: product.basePrice,
@@ -79,18 +71,9 @@ async function insertProduct(
     })
     .returning({ id: products.id });
   if (inserted === undefined) {
-    throw new Error(`Failed to insert product ${product.slug[DEFAULT_LOCALE]}`);
+    throw new Error(`Failed to insert product ${product.slug}`);
   }
 
-  await tx.insert(productTranslations).values(
-    LOCALES.map((locale) => ({
-      productId: inserted.id,
-      locale,
-      name: product.name[locale],
-      slug: product.slug[locale],
-      description: product.description[locale],
-    })),
-  );
   await tx.insert(productVariants).values(buildVariants(product, inserted.id, productIndex));
   await tx.insert(productImages).values(buildImages(product, inserted.id));
   await tx.insert(productSports).values(
@@ -102,22 +85,18 @@ async function insertProduct(
 }
 
 /**
- * Idempotent: taxonomy rows are matched by slug/code and products by their default-language
- * slug. A product that already exists is left untouched (its translations, variants and images
- * are not re-created).
+ * Idempotent: taxonomy rows are matched by slug/code and products by slug. A product that
+ * already exists is left untouched (its variants and images are not re-created).
  */
 export async function seedCatalog(db: Database): Promise<SeedSummary> {
   return db.transaction(async (tx) => {
     const taxonomy = await upsertTaxonomy(tx);
-    const existingRows = await tx
-      .select({ slug: productTranslations.slug })
-      .from(productTranslations)
-      .where(eq(productTranslations.locale, DEFAULT_LOCALE));
+    const existingRows = await tx.select({ slug: products.slug }).from(products);
     const existingSlugs = new Set(existingRows.map((row) => row.slug));
     let productsCreated = 0;
 
     for (const [productIndex, product] of SEED_PRODUCTS.entries()) {
-      if (existingSlugs.has(product.slug[DEFAULT_LOCALE])) {
+      if (existingSlugs.has(product.slug)) {
         continue;
       }
       await insertProduct(tx, product, productIndex, taxonomy);

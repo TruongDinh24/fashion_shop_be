@@ -9,10 +9,21 @@ import { ConflictError, InternalError } from '../../lib/errors/http-errors.js';
 import type { ErrorDetail } from '../../types/api-response.types.js';
 import type { Queryable } from './admin-catalog.types.js';
 
-/** A specific 409: its machine-readable code and message. */
+/** A specific 409: its machine-readable code and message, and optionally the field(s) at fault. */
 export interface ConflictInfo {
   readonly code: ErrorCode;
   readonly message: string;
+  readonly details?: readonly ErrorDetail[];
+}
+
+/** The 409 a `ConflictInfo` describes. */
+export function conflictError(conflict: ConflictInfo, cause?: Error): ConflictError {
+  return new ConflictError({
+    code: conflict.code,
+    message: conflict.message,
+    ...(conflict.details === undefined ? {} : { details: conflict.details }),
+    ...(cause === undefined ? {} : { cause }),
+  });
 }
 
 /** Unique constraint name -> the 409 it should become. */
@@ -39,11 +50,7 @@ export async function runCatalogWrite<TResult>(
     const constraint = getUniqueViolationConstraint(error);
     const conflict = constraint === undefined ? undefined : uniqueConflicts.get(constraint);
     if (conflict !== undefined) {
-      throw new ConflictError({
-        code: conflict.code,
-        message: conflict.message,
-        ...(error instanceof Error ? { cause: error } : {}),
-      });
+      throw conflictError(conflict, error instanceof Error ? error : undefined);
     }
     throw error;
   }

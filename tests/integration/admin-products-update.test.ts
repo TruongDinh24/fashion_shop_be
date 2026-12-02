@@ -1,6 +1,6 @@
 /**
  * PATCH and DELETE /admin/products/:id against the real test database.
- * Fixture product used throughout: the running shoe (3 variants, 2 images, 1 sport, vi + en text).
+ * Fixture product used throughout: the running shoe (3 variants, 2 images, 1 sport).
  */
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -66,7 +66,11 @@ describe('admin product updates (real database)', () => {
       });
 
       expect(after).toMatchObject({ basePrice: 1_600_000, gender: 'unisex', status: 'active' });
-      expect(after.translations).toEqual(before.translations);
+      expect(after).toMatchObject({
+        name: before.name,
+        slug: before.slug,
+        description: before.description,
+      });
       expect(after.variants).toHaveLength(before.variants.length);
       expect(after.images).toHaveLength(before.images.length);
       expect(new Date(after.updatedAt).getTime()).toBeGreaterThan(
@@ -111,24 +115,29 @@ describe('admin product updates (real database)', () => {
     });
   });
 
-  describe('PATCH: translations', () => {
+  describe('PATCH: name, slug and description', () => {
     it('merges one field and keeps the slug stable when only the name changes', async () => {
-      const after = await patchOk(PRODUCT_SLUGS.RUNNING_SHOE, {
-        translations: { vi: { name: 'Tên hoàn toàn mới' } },
-      });
+      const after = await patchOk(PRODUCT_SLUGS.RUNNING_SHOE, { name: 'Tên hoàn toàn mới' });
 
-      expect(after.translations.vi).toMatchObject({
+      expect(after).toMatchObject({
         name: 'Tên hoàn toàn mới',
         slug: PRODUCT_SLUGS.RUNNING_SHOE,
         description: 'Giày nhẹ và êm cho chạy đường dài',
       });
-      expect(after.translations.en?.name).toBe('Aero 1 Running Shoes');
+    });
+
+    it('changes the description alone', async () => {
+      const after = await patchOk(PRODUCT_SLUGS.RUNNING_SHOE, { description: 'Mô tả mới' });
+
+      expect(after).toMatchObject({
+        name: 'Giày chạy bộ Aero 1',
+        slug: PRODUCT_SLUGS.RUNNING_SHOE,
+        description: 'Mô tả mới',
+      });
     });
 
     it('changes the slug only when one is given explicitly', async () => {
-      await patchOk(PRODUCT_SLUGS.RUNNING_SHOE, {
-        translations: { vi: { slug: 'aero-1-slug-moi' } },
-      });
+      await patchOk(PRODUCT_SLUGS.RUNNING_SHOE, { slug: 'aero-1-slug-moi' });
 
       const oldUrl = await request(context.testApp.app).get(
         `${PUBLIC_PRODUCTS_PATH}/${PRODUCT_SLUGS.RUNNING_SHOE}`,
@@ -138,35 +147,6 @@ describe('admin product updates (real database)', () => {
       );
       expect(oldUrl.status).toBe(HTTP_STATUS.NOT_FOUND);
       expect(newUrl.status).toBe(HTTP_STATUS.OK);
-    });
-
-    it('adds an English translation (slug derived from its name)', async () => {
-      const after = await patchOk(PRODUCT_SLUGS.SOCKS, {
-        translations: { en: { name: 'Sports Socks' } },
-      });
-
-      expect(after.translations.en).toEqual({
-        name: 'Sports Socks',
-        slug: 'sports-socks',
-        description: '',
-      });
-    });
-
-    it('needs a name for a brand-new translation (422)', async () => {
-      const id = await context.productIdBySlug(PRODUCT_SLUGS.SOCKS);
-
-      const response = await patch(id, { translations: { en: { description: 'Only text' } } });
-
-      expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
-      expect((response.body as ErrorBody).error.details?.[0]?.path).toBe('translations.en.name');
-      expect((await read(id)).translations.en).toBeNull();
-    });
-
-    it('removes the English translation with null', async () => {
-      const after = await patchOk(PRODUCT_SLUGS.RUNNING_SHOE, { translations: { en: null } });
-
-      expect(after.translations.en).toBeNull();
-      expect(after.translations.vi.slug).toBe(PRODUCT_SLUGS.RUNNING_SHOE);
     });
   });
 
@@ -240,7 +220,7 @@ describe('admin product updates (real database)', () => {
 
       const response = await patch(id, {
         basePrice: 5_000_000,
-        translations: { vi: { slug: PRODUCT_SLUGS.GYM_TEE } },
+        slug: PRODUCT_SLUGS.GYM_TEE,
       });
 
       expect(response.status).toBe(HTTP_STATUS.CONFLICT);
@@ -274,8 +254,8 @@ describe('admin product updates (real database)', () => {
     it.each([
       ['an empty body', {}],
       ['a client-sent id', { id: UNKNOWN_ID }],
-      ['an empty translation patch', { translations: { vi: {} } }],
-      ['removing the Vietnamese translation', { translations: { vi: null } }],
+      ['an empty name', { name: '  ' }],
+      ['the old translations object', { translations: { vi: { name: 'Tên mới' } } }],
       ['a negative price', { basePrice: -5 }],
     ])('answers 400 for %s', async (_label, body) => {
       const id = await context.productIdBySlug(PRODUCT_SLUGS.RUNNING_SHOE);

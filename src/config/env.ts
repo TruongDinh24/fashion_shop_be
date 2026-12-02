@@ -41,6 +41,14 @@ export interface AuthConfig {
   };
 }
 
+/** Admin Excel product import settings. */
+export interface ProductImportConfig {
+  readonly rateLimit: {
+    readonly windowMs: number;
+    readonly max: number;
+  };
+}
+
 /** Cloudinary account credentials. */
 export interface CloudinaryConfig {
   readonly cloudName: string;
@@ -64,6 +72,7 @@ export interface AppConfig {
   readonly security: SecurityConfig;
   readonly db: DatabaseConfig;
   readonly auth: AuthConfig;
+  readonly productImport: ProductImportConfig;
   readonly storage: StorageConfig;
 }
 
@@ -133,6 +142,12 @@ function toAppConfig(env: Env): AppConfig {
       rateLimit: {
         windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
         max: env.AUTH_RATE_LIMIT_MAX,
+      },
+    },
+    productImport: {
+      rateLimit: {
+        windowMs: env.IMPORT_RATE_LIMIT_WINDOW_MS,
+        max: env.IMPORT_RATE_LIMIT_MAX,
       },
     },
     storage: { cloudinary: toCloudinaryConfig(env) },

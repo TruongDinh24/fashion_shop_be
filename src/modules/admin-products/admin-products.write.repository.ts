@@ -22,7 +22,7 @@ import {
   type ResolvedReferences,
 } from './admin-products.references.js';
 import type { CreateProductInput, UpdateProductInput } from './admin-products.schemas.js';
-import { applyTranslationPatch, insertTranslations } from './admin-products.translations.js';
+import { availableSlug } from './admin-products.slugs.js';
 import type { AdminProductsRepository, Queryable } from './admin-products.types.js';
 
 export type AdminProductsWriter = Pick<AdminProductsRepository, 'create' | 'update' | 'archive'>;
@@ -93,12 +93,53 @@ async function skusAfterUpdate(
 
 function scalarChanges(patch: UpdateProductInput, references: ResolvedReferences) {
   return {
+    ...(patch.name === undefined ? {} : { name: patch.name }),
+    ...(patch.slug === undefined ? {} : { slug: patch.slug }),
+    ...(patch.description === undefined ? {} : { description: patch.description }),
     ...(patch.gender === undefined ? {} : { gender: patch.gender }),
     ...(patch.status === undefined ? {} : { status: patch.status }),
     ...(patch.basePrice === undefined ? {} : { basePrice: patch.basePrice }),
     ...(references.brandId === undefined ? {} : { brandId: references.brandId }),
     ...(references.categoryId === undefined ? {} : { categoryId: references.categoryId }),
   };
+}
+
+export interface InsertedProduct {
+  readonly id: string;
+  readonly slug: string;
+}
+
+/**
+ * Insert one product with its sports, variants and images inside the caller's transaction.
+ * `references` must already be resolved and checked (brand and category ids present); without
+ * an explicit slug a free one is derived from the name (`-2`, `-3`... in the same transaction).
+ */
+export async function insertProduct(
+  tx: Queryable,
+  input: CreateProductInput,
+  references: ResolvedReferences,
+): Promise<InsertedProduct> {
+  const [created] = await tx
+    .insert(products)
+    .values({
+      name: input.name,
+      slug: input.slug ?? (await availableSlug(tx, input.name)),
+      description: input.description,
+      gender: input.gender,
+      status: input.status,
+      basePrice: input.basePrice,
+      brandId: required(references.brandId),
+      categoryId: required(references.categoryId),
+    })
+    .returning({ id: products.id, slug: products.slug });
+  if (created === undefined) {
+    throw new InternalError();
+  }
+
+  await replaceSports(tx, created.id, references.sportIds);
+  const variantIds = await syncVariants(tx, created.id, input.variants);
+  await replaceImages(tx, created.id, input.images, variantIds);
+  return created;
 }
 
 export function createAdminProductsWriter(db: Database): AdminProductsWriter {
@@ -109,24 +150,8 @@ export function createAdminProductsWriter(db: Database): AdminProductsWriter {
         ...references.details,
         ...findUnknownImageVariants(input.images, new Set(input.variants.map((v) => v.sku))),
       ]);
-
-      const [created] = await tx
-        .insert(products)
-        .values({
-          gender: input.gender,
-          status: input.status,
-          basePrice: input.basePrice,
-          brandId: required(references.brandId),
-          categoryId: required(references.categoryId),
-        })
-        .returning({ id: products.id });
-      const productId = required(created?.id);
-
-      await insertTranslations(tx, productId, input.translations);
-      await replaceSports(tx, productId, references.sportIds);
-      const variantIds = await syncVariants(tx, productId, input.variants);
-      await replaceImages(tx, productId, input.images, variantIds);
-      return productId;
+      const created = await insertProduct(tx, input, references);
+      return created.id;
     });
   }
 
@@ -154,9 +179,6 @@ export function createAdminProductsWriter(db: Database): AdminProductsWriter {
         .update(products)
         .set({ ...scalarChanges(patch, references), updatedAt: new Date() })
         .where(eq(products.id, id));
-      if (patch.translations !== undefined) {
-        await applyTranslationPatch(tx, id, patch.translations);
-      }
       if (patch.sports !== undefined) {
         await replaceSports(tx, id, references.sportIds);
       }

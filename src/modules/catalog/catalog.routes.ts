@@ -1,8 +1,6 @@
 import { Router } from 'express';
 import { ROUTES } from '../../constants/routes.constants.js';
-import { validate } from '../../middlewares/validate.middleware.js';
 import { createCatalogController } from './catalog.controller.js';
-import { catalogFiltersRequestSchemas } from './catalog.schemas.js';
 import type { CatalogService } from './catalog.service.js';
 
 export interface CatalogRouterDependencies {
@@ -14,7 +12,7 @@ export function createCatalogRouter(deps: CatalogRouterDependencies): Router {
   const controller = createCatalogController(deps.service);
   const router = Router();
 
-  router.get(ROUTES.CATALOG.FILTERS, validate(catalogFiltersRequestSchemas), controller.getFilters);
+  router.get(ROUTES.CATALOG.FILTERS, controller.getFilters);
 
   return router;
 }

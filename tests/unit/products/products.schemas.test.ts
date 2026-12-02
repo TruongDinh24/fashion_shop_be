@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATALOG_LIMITS,
-  DEFAULT_LOCALE,
   DEFAULT_PRODUCT_SORT,
-  LOCALES,
   PAGINATION,
 } from '../../../src/constants/catalog.constants.js';
 import { ERROR_MESSAGES } from '../../../src/constants/error-messages.constants.js';
 import {
   listProductsQuerySchema,
-  productDetailQuerySchema,
   productSlugParamsSchema,
 } from '../../../src/modules/products/products.schemas.js';
 
@@ -21,25 +18,14 @@ describe('listProductsQuerySchema', () => {
       page: PAGINATION.FIRST_PAGE,
       limit: PAGINATION.DEFAULT_LIMIT,
       sort: DEFAULT_PRODUCT_SORT,
-      locale: DEFAULT_LOCALE,
     });
   });
 
-  it.each(LOCALES)('exposes ?lang=%s as locale', (lang) => {
-    expect(listProductsQuerySchema.parse({ lang })).toMatchObject({ locale: lang });
-  });
+  it('ignores a leftover ?lang parameter (the catalog has one language)', () => {
+    const result = listProductsQuerySchema.parse({ lang: 'en' });
 
-  it.each([
-    ['unsupported language', { lang: 'fr' }],
-    ['upper-case language', { lang: 'EN' }],
-    ['empty language', { lang: '' }],
-    ['repeated language', { lang: ['vi', 'en'] }],
-  ])('rejects %s', (_label, query) => {
-    expect(listProductsQuerySchema.safeParse(query).success).toBe(false);
-  });
-
-  it('does not leak the raw lang parameter', () => {
-    expect(listProductsQuerySchema.parse({ lang: 'en' })).not.toHaveProperty('lang');
+    expect(result).not.toHaveProperty('lang');
+    expect(result).not.toHaveProperty('locale');
   });
 
   it('coerces numeric strings from the query string', () => {
@@ -108,26 +94,6 @@ describe('listProductsQuerySchema', () => {
     expect(listProductsQuerySchema.safeParse({ minPrice: '100', maxPrice: '100' }).success).toBe(
       true,
     );
-  });
-});
-
-describe('productDetailQuerySchema', () => {
-  it('defaults to the default locale', () => {
-    expect(productDetailQuerySchema.parse({})).toEqual({ locale: DEFAULT_LOCALE });
-  });
-
-  it.each(LOCALES)('accepts ?lang=%s', (lang) => {
-    expect(productDetailQuerySchema.parse({ lang })).toEqual({ locale: lang });
-  });
-
-  it('ignores unrelated query parameters', () => {
-    expect(productDetailQuerySchema.parse({ utm_source: 'x' })).toEqual({
-      locale: DEFAULT_LOCALE,
-    });
-  });
-
-  it.each([{ lang: 'fr' }, { lang: ['vi', 'en'] }])('rejects %j', (query) => {
-    expect(productDetailQuerySchema.safeParse(query).success).toBe(false);
   });
 });
 

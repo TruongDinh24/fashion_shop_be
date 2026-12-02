@@ -35,14 +35,13 @@ const DETAIL: AdminProductDetail = {
   id: PRODUCT_ID,
   status: 'draft',
   gender: 'men',
+  name: 'Giày chạy bộ Aero 1',
+  slug: 'giay-chay-bo-aero-1',
+  description: '',
   currency: 'VND',
   basePrice: 1_000_000,
   brand: { name: 'Aeroflex', slug: 'aeroflex' },
   category: { name: 'Giày chạy bộ', slug: 'giay-chay-bo' },
-  translations: {
-    vi: { name: 'Giày chạy bộ Aero 1', slug: 'giay-chay-bo-aero-1', description: '' },
-    en: null,
-  },
   sports: [],
   variants: [],
   images: [],
@@ -51,12 +50,13 @@ const DETAIL: AdminProductDetail = {
 };
 
 const CREATE_INPUT: CreateProductInput = {
+  name: 'Giày chạy bộ Aero 1',
+  description: '',
   gender: 'men',
   status: 'draft',
   basePrice: 1_000_000,
   brand: 'aeroflex',
   category: 'giay-chay-bo',
-  translations: { vi: { name: 'Giày chạy bộ Aero 1', description: '' } },
   sports: [],
   variants: [],
   images: [],
@@ -95,7 +95,6 @@ describe('admin products service', () => {
         page: 3,
         limit: 10,
         sort: 'newest',
-        locale: 'vi',
         status: 'draft',
       });
 
@@ -103,7 +102,6 @@ describe('admin products service', () => {
         limit: 10,
         offset: 2 * 10,
         sort: 'newest',
-        locale: 'vi',
         status: 'draft',
       });
       expect(result.items).toEqual([LIST_ITEM]);
@@ -120,7 +118,6 @@ describe('admin products service', () => {
         page: PAGINATION.FIRST_PAGE,
         limit: PAGINATION.DEFAULT_LIMIT,
         sort: 'newest',
-        locale: 'vi',
       });
 
       expect(listMock).toHaveBeenCalledWith(expect.objectContaining({ offset: 0 }));

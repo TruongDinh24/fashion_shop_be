@@ -11,7 +11,7 @@ import {
   SEED_PRODUCTS,
   SEED_SPORTS,
 } from '../../src/constants/catalog-seed.constants.js';
-import { LOCALES, PAGINATION, type Locale } from '../../src/constants/catalog.constants.js';
+import { PAGINATION } from '../../src/constants/catalog.constants.js';
 import { HTTP_STATUS } from '../../src/constants/http-status.constants.js';
 import { API_PREFIX } from '../../src/constants/routes.constants.js';
 import { createDatabase } from '../../src/db/client.js';
@@ -54,13 +54,13 @@ function words(text: string): ReadonlySet<string> {
   return new Set(folded.split(/[^a-z0-9]+/).filter((word) => word !== ''));
 }
 
-function expectedSearchSlugs(locale: Locale, query: string): readonly string[] {
+function expectedSearchSlugs(query: string): readonly string[] {
   const wanted = [...words(query)];
   return SEED_PRODUCTS.filter((product) => {
-    const present = words(`${product.name[locale]} ${product.description[locale]}`);
+    const present = words(`${product.name} ${product.description}`);
     return wanted.every((word) => present.has(word));
   })
-    .map((product) => product.slug[locale])
+    .map((product) => product.slug)
     .sort();
 }
 
@@ -72,18 +72,18 @@ describe('catalog seeder (real database)', () => {
     return Number(rows[0]?.total ?? 0);
   }
 
-  async function listAll(lang: Locale): Promise<ListBody> {
+  async function listAll(): Promise<ListBody> {
     const response = await request(testApp.app)
       .get(PRODUCTS_PATH)
-      .query({ lang, limit: PAGINATION.MAX_LIMIT });
+      .query({ limit: PAGINATION.MAX_LIMIT });
     expect(response.status).toBe(HTTP_STATUS.OK);
     return response.body as ListBody;
   }
 
-  async function searchSlugs(lang: Locale, q: string): Promise<readonly string[]> {
+  async function searchSlugs(q: string): Promise<readonly string[]> {
     const response = await request(testApp.app)
       .get(PRODUCTS_PATH)
-      .query({ lang, q, limit: PAGINATION.MAX_LIMIT });
+      .query({ q, limit: PAGINATION.MAX_LIMIT });
     expect(response.status).toBe(HTTP_STATUS.OK);
     return (response.body as ListBody).data.items.map((item) => item.slug).sort();
   }
@@ -112,14 +112,12 @@ describe('catalog seeder (real database)', () => {
     expect(await countRows('product_sports')).toBeGreaterThanOrEqual(SEED_PRODUCTS.length);
   });
 
-  it('stores one translation per language for every product, category, sport and color', async () => {
+  it('stores every category, sport and color once', async () => {
     await seedCatalog(createDatabase(testApp.pool));
 
-    expect(await countRows('product_translations')).toBe(SEED_PRODUCTS.length * LOCALES.length);
-    expect(await countRows('category_translations')).toBe(SEED_CATEGORIES.length * LOCALES.length);
-    expect(await countRows('sport_translations')).toBe(SEED_SPORTS.length * LOCALES.length);
+    expect(await countRows('categories')).toBe(SEED_CATEGORIES.length);
+    expect(await countRows('sports')).toBe(SEED_SPORTS.length);
     expect(await countRows('colors')).toBe(SEED_COLORS.length);
-    expect(await countRows('color_translations')).toBe(SEED_COLORS.length * LOCALES.length);
   });
 
   it('is idempotent', async () => {
@@ -131,29 +129,25 @@ describe('catalog seeder (real database)', () => {
 
     expect(second).toEqual({ productsCreated: 0, productsSkipped: SEED_PRODUCTS.length });
     expect(await countRows('products')).toBe(SEED_PRODUCTS.length);
-    expect(await countRows('product_translations')).toBe(SEED_PRODUCTS.length * LOCALES.length);
-    expect(await countRows('category_translations')).toBe(SEED_CATEGORIES.length * LOCALES.length);
-    expect(await countRows('sport_translations')).toBe(SEED_SPORTS.length * LOCALES.length);
+    expect(await countRows('categories')).toBe(SEED_CATEGORIES.length);
+    expect(await countRows('sports')).toBe(SEED_SPORTS.length);
     expect(await countRows('colors')).toBe(SEED_COLORS.length);
     expect(await countRows('product_variants')).toBe(variantsAfterFirstRun);
   });
 
-  it.each(LOCALES)(
-    'lists every product with its exact %s name (UTF-8 round trip)',
-    async (lang) => {
-      await seedCatalog(createDatabase(testApp.pool));
+  it('lists every product with its exact name and slug (UTF-8 round trip)', async () => {
+    await seedCatalog(createDatabase(testApp.pool));
 
-      const body = await listAll(lang);
+    const body = await listAll();
 
-      expect(body.data.pagination.total).toBe(SEED_PRODUCTS.length);
-      expect(body.data.items.map((item) => item.name).sort()).toEqual(
-        SEED_PRODUCTS.map((product) => product.name[lang]).sort(),
-      );
-      expect(body.data.items.map((item) => item.slug).sort()).toEqual(
-        SEED_PRODUCTS.map((product) => product.slug[lang]).sort(),
-      );
-    },
-  );
+    expect(body.data.pagination.total).toBe(SEED_PRODUCTS.length);
+    expect(body.data.items.map((item) => item.name).sort()).toEqual(
+      SEED_PRODUCTS.map((product) => product.name).sort(),
+    );
+    expect(body.data.items.map((item) => item.slug).sort()).toEqual(
+      SEED_PRODUCTS.map((product) => product.slug).sort(),
+    );
+  });
 
   it('stores Vietnamese descriptions and color labels with their diacritics', async () => {
     await seedCatalog(createDatabase(testApp.pool));
@@ -162,59 +156,31 @@ describe('catalog seeder (real database)', () => {
       throw new Error('Seed data has no products');
     }
 
-    const response = await request(testApp.app).get(`${PRODUCTS_PATH}/${product.slug.vi}`);
+    const response = await request(testApp.app).get(`${PRODUCTS_PATH}/${product.slug}`);
 
     expect(response.status).toBe(HTTP_STATUS.OK);
     const { data } = response.body as DetailBody;
-    expect(data.product.name).toBe(product.name.vi);
-    expect(data.product.description).toBe(product.description.vi);
+    expect(data.product.name).toBe(product.name);
+    expect(data.product.description).toBe(product.description);
     const labels = new Set(data.product.variants.map((variant) => variant.color));
-    expect(labels).toEqual(new Set(product.colors.map((color) => color.label.vi)));
-  });
-
-  it('localizes color labels while keeping stable color codes', async () => {
-    await seedCatalog(createDatabase(testApp.pool));
-    const product = SEED_PRODUCTS[0];
-    if (product === undefined) {
-      throw new Error('Seed data has no products');
-    }
-
-    const response = await request(testApp.app)
-      .get(`${PRODUCTS_PATH}/${product.slug.en}`)
-      .query({ lang: 'en' });
-
-    expect(response.status).toBe(HTTP_STATUS.OK);
-    const { variants } = (response.body as DetailBody).data.product;
-    expect(new Set(variants.map((variant) => variant.color))).toEqual(
-      new Set(product.colors.map((color) => color.label.en)),
-    );
-    expect(new Set(variants.map((variant) => variant.colorCode))).toEqual(
+    expect(labels).toEqual(new Set(product.colors.map((color) => color.label)));
+    expect(new Set(data.product.variants.map((variant) => variant.colorCode))).toEqual(
       new Set(product.colors.map((color) => color.code)),
     );
   });
 
-  it("finds Vietnamese products by unaccented text: 'giay chay bo'", async () => {
+  it("finds products by unaccented text: 'giay chay bo'", async () => {
     await seedCatalog(createDatabase(testApp.pool));
 
-    const found = await searchSlugs('vi', 'giay chay bo');
+    const found = await searchSlugs('giay chay bo');
 
     expect(found.length).toBeGreaterThan(0);
-    expect(found).toEqual(expectedSearchSlugs('vi', 'giay chay bo'));
+    expect(found).toEqual(expectedSearchSlugs('giay chay bo'));
   });
 
-  it("finds English products by text: 'running shoes'", async () => {
+  it('finds nothing for English text (the catalog is Vietnamese only)', async () => {
     await seedCatalog(createDatabase(testApp.pool));
 
-    const found = await searchSlugs('en', 'running shoes');
-
-    expect(found.length).toBeGreaterThan(0);
-    expect(found).toEqual(expectedSearchSlugs('en', 'running shoes'));
-  });
-
-  it('keeps the languages apart when searching', async () => {
-    await seedCatalog(createDatabase(testApp.pool));
-
-    expect(await searchSlugs('en', 'giay chay bo')).toEqual([]);
-    expect(await searchSlugs('vi', 'running shoes')).toEqual([]);
+    expect(await searchSlugs('running shoes')).toEqual([]);
   });
 });

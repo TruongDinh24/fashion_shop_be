@@ -1,4 +1,4 @@
-/** Sample sport-fashion products (Vietnamese + English) for `npm run db:seed`. */
+/** Sample sport-fashion products (Vietnamese) for `npm run db:seed`. */
 import {
   SEED_APPAREL_SIZES,
   SEED_COLOR_PALETTE as COLORS,
@@ -9,12 +9,9 @@ import {
 
 export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
   {
-    name: { vi: 'Giày chạy bộ Aeroflex Pulse 2', en: 'Aeroflex Pulse 2 Running Shoes' },
-    slug: { vi: 'giay-chay-bo-aeroflex-pulse-2', en: 'aeroflex-pulse-2-running-shoes' },
-    description: {
-      vi: 'Đế đệm êm, thân giày lưới thoáng khí cho những buổi chạy đường dài.',
-      en: 'Cushioned midsole and a breathable mesh upper for long-distance runs.',
-    },
+    name: 'Giày chạy bộ Aeroflex Pulse 2',
+    slug: 'giay-chay-bo-aeroflex-pulse-2',
+    description: 'Đế đệm êm, thân giày lưới thoáng khí cho những buổi chạy đường dài.',
     brand: 'aeroflex',
     category: 'running-shoes',
     gender: 'men',
@@ -25,12 +22,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     premiumColor: { code: 'blue', price: 2_690_000 },
   },
   {
-    name: { vi: 'Giày chạy bộ nữ Aeroflex Breeze', en: "Aeroflex Breeze Women's Running Shoes" },
-    slug: { vi: 'giay-chay-bo-nu-aeroflex-breeze', en: 'aeroflex-breeze-womens-running-shoes' },
-    description: {
-      vi: 'Form ôm chân, trọng lượng nhẹ, phù hợp chạy tốc độ và chạy hằng ngày.',
-      en: 'Snug fit and a lightweight build, made for tempo runs and everyday miles.',
-    },
+    name: 'Giày chạy bộ nữ Aeroflex Breeze',
+    slug: 'giay-chay-bo-nu-aeroflex-breeze',
+    description: 'Form ôm chân, trọng lượng nhẹ, phù hợp chạy tốc độ và chạy hằng ngày.',
     brand: 'aeroflex',
     category: 'running-shoes',
     gender: 'women',
@@ -40,12 +34,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.WHITE, COLORS.RED],
   },
   {
-    name: { vi: 'Giày chạy bộ Vietrun Lạc Hồng', en: 'Vietrun Lac Hong Running Shoes' },
-    slug: { vi: 'giay-chay-bo-vietrun-lac-hong', en: 'vietrun-lac-hong-running-shoes' },
-    description: {
-      vi: 'Giày chạy giá tốt cho người mới bắt đầu, đế cao su bám đường.',
-      en: 'Affordable running shoes for beginners, with a grippy rubber outsole.',
-    },
+    name: 'Giày chạy bộ Vietrun Lạc Hồng',
+    slug: 'giay-chay-bo-vietrun-lac-hong',
+    description: 'Giày chạy giá tốt cho người mới bắt đầu, đế cao su bám đường.',
     brand: 'vietrun',
     category: 'running-shoes',
     gender: 'unisex',
@@ -55,12 +46,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.GRAY, COLORS.BLACK],
   },
   {
-    name: { vi: 'Giày bóng đá Kinetix Striker', en: 'Kinetix Striker Football Boots' },
-    slug: { vi: 'giay-bong-da-kinetix-striker', en: 'kinetix-striker-football-boots' },
-    description: {
-      vi: 'Đinh TF cho sân cỏ nhân tạo, da tổng hợp mềm và bền.',
-      en: 'TF studs for artificial turf, in soft and durable synthetic leather.',
-    },
+    name: 'Giày bóng đá Kinetix Striker',
+    slug: 'giay-bong-da-kinetix-striker',
+    description: 'Đinh TF cho sân cỏ nhân tạo, da tổng hợp mềm và bền.',
     brand: 'kinetix',
     category: 'football-boots',
     gender: 'men',
@@ -70,18 +58,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.GREEN],
   },
   {
-    name: {
-      vi: 'Giày bóng đá trẻ em Kinetix Junior',
-      en: "Kinetix Junior Kids' Football Boots",
-    },
-    slug: {
-      vi: 'giay-bong-da-tre-em-kinetix-junior',
-      en: 'kinetix-junior-kids-football-boots',
-    },
-    description: {
-      vi: 'Thiết kế nhẹ, ôm chân cho cầu thủ nhí.',
-      en: 'A lightweight, snug design for young players.',
-    },
+    name: 'Giày bóng đá trẻ em Kinetix Junior',
+    slug: 'giay-bong-da-tre-em-kinetix-junior',
+    description: 'Thiết kế nhẹ, ôm chân cho cầu thủ nhí.',
     brand: 'kinetix',
     category: 'football-boots',
     gender: 'kids',
@@ -91,12 +70,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.RED, COLORS.BLUE],
   },
   {
-    name: { vi: 'Giày tập gym Stridex Power', en: 'Stridex Power Training Shoes' },
-    slug: { vi: 'giay-tap-gym-stridex-power', en: 'stridex-power-training-shoes' },
-    description: {
-      vi: 'Đế phẳng ổn định khi nâng tạ, lót giày chống trượt.',
-      en: 'A flat, stable sole for lifting, with a non-slip insole.',
-    },
+    name: 'Giày tập gym Stridex Power',
+    slug: 'giay-tap-gym-stridex-power',
+    description: 'Đế phẳng ổn định khi nâng tạ, lót giày chống trượt.',
     brand: 'stridex',
     category: 'training-shoes',
     gender: 'unisex',
@@ -106,12 +82,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.GRAY],
   },
   {
-    name: { vi: 'Giày bóng rổ Kinetix Court Pro', en: 'Kinetix Court Pro Basketball Shoes' },
-    slug: { vi: 'giay-bong-ro-kinetix-court-pro', en: 'kinetix-court-pro-basketball-shoes' },
-    description: {
-      vi: 'Cổ cao hỗ trợ cổ chân, đế ngoài bám sân gỗ.',
-      en: 'High-top ankle support and an outsole that grips hardwood courts.',
-    },
+    name: 'Giày bóng rổ Kinetix Court Pro',
+    slug: 'giay-bong-ro-kinetix-court-pro',
+    description: 'Cổ cao hỗ trợ cổ chân, đế ngoài bám sân gỗ.',
     brand: 'kinetix',
     category: 'training-shoes',
     gender: 'men',
@@ -122,12 +95,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     premiumColor: { code: 'red', price: 3_090_000 },
   },
   {
-    name: { vi: 'Áo thun chạy bộ nam Aeroflex Dry', en: "Aeroflex Dry Men's Running T-Shirt" },
-    slug: { vi: 'ao-thun-chay-bo-nam-aeroflex-dry', en: 'aeroflex-dry-mens-running-t-shirt' },
-    description: {
-      vi: 'Vải thoáng khí, nhanh khô, đường may phẳng giảm ma sát.',
-      en: 'Breathable, quick-drying fabric with flat seams to reduce chafing.',
-    },
+    name: 'Áo thun chạy bộ nam Aeroflex Dry',
+    slug: 'ao-thun-chay-bo-nam-aeroflex-dry',
+    description: 'Vải thoáng khí, nhanh khô, đường may phẳng giảm ma sát.',
     brand: 'aeroflex',
     category: 'sports-t-shirts',
     gender: 'men',
@@ -137,12 +107,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.BLUE, COLORS.GRAY],
   },
   {
-    name: { vi: 'Áo thun tập gym nữ Stridex Flex', en: "Stridex Flex Women's Gym T-Shirt" },
-    slug: { vi: 'ao-thun-tap-gym-nu-stridex-flex', en: 'stridex-flex-womens-gym-t-shirt' },
-    description: {
-      vi: 'Co giãn 4 chiều, form croptop năng động.',
-      en: 'Four-way stretch in an energetic cropped fit.',
-    },
+    name: 'Áo thun tập gym nữ Stridex Flex',
+    slug: 'ao-thun-tap-gym-nu-stridex-flex',
+    description: 'Co giãn 4 chiều, form croptop năng động.',
     brand: 'stridex',
     category: 'sports-t-shirts',
     gender: 'women',
@@ -152,12 +119,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.WHITE, COLORS.GREEN, COLORS.BLACK],
   },
   {
-    name: { vi: 'Áo đấu bóng đá Kinetix Home', en: 'Kinetix Home Football Jersey' },
-    slug: { vi: 'ao-dau-bong-da-kinetix-home', en: 'kinetix-home-football-jersey' },
-    description: {
-      vi: 'Áo đội tuyển sân nhà, chất liệu polyester thấm hút mồ hôi.',
-      en: 'Home-kit jersey in moisture-wicking polyester.',
-    },
+    name: 'Áo đấu bóng đá Kinetix Home',
+    slug: 'ao-dau-bong-da-kinetix-home',
+    description: 'Áo đội tuyển sân nhà, chất liệu polyester thấm hút mồ hôi.',
     brand: 'kinetix',
     category: 'sports-t-shirts',
     gender: 'men',
@@ -167,12 +131,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.RED, COLORS.WHITE],
   },
   {
-    name: { vi: 'Áo khoác gió Vietrun Wind', en: 'Vietrun Wind Windbreaker Jacket' },
-    slug: { vi: 'ao-khoac-gio-vietrun-wind', en: 'vietrun-wind-windbreaker-jacket' },
-    description: {
-      vi: 'Chống gió, chống nước nhẹ, gấp gọn bỏ túi.',
-      en: 'Windproof and lightly water-resistant, folds into its own pocket.',
-    },
+    name: 'Áo khoác gió Vietrun Wind',
+    slug: 'ao-khoac-gio-vietrun-wind',
+    description: 'Chống gió, chống nước nhẹ, gấp gọn bỏ túi.',
     brand: 'vietrun',
     category: 'jackets',
     gender: 'unisex',
@@ -182,12 +143,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.BLUE],
   },
   {
-    name: { vi: 'Áo khoác thể thao Stridex Warm', en: 'Stridex Warm Sports Jacket' },
-    slug: { vi: 'ao-khoac-the-thao-stridex-warm', en: 'stridex-warm-sports-jacket' },
-    description: {
-      vi: 'Lót nỉ mỏng giữ ấm khi khởi động ngoài trời.',
-      en: 'A thin fleece lining keeps you warm during outdoor warm-ups.',
-    },
+    name: 'Áo khoác thể thao Stridex Warm',
+    slug: 'ao-khoac-the-thao-stridex-warm',
+    description: 'Lót nỉ mỏng giữ ấm khi khởi động ngoài trời.',
     brand: 'stridex',
     category: 'jackets',
     gender: 'women',
@@ -197,12 +155,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.GRAY, COLORS.GREEN],
   },
   {
-    name: { vi: 'Quần short chạy bộ Aeroflex Sprint', en: 'Aeroflex Sprint Running Shorts' },
-    slug: { vi: 'quan-short-chay-bo-aeroflex-sprint', en: 'aeroflex-sprint-running-shorts' },
-    description: {
-      vi: 'Hai lớp, có túi khóa kéo đựng chìa khóa và điện thoại nhỏ.',
-      en: 'A two-layer design with a zip pocket for keys and a small phone.',
-    },
+    name: 'Quần short chạy bộ Aeroflex Sprint',
+    slug: 'quan-short-chay-bo-aeroflex-sprint',
+    description: 'Hai lớp, có túi khóa kéo đựng chìa khóa và điện thoại nhỏ.',
     brand: 'aeroflex',
     category: 'shorts',
     gender: 'men',
@@ -212,12 +167,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.GRAY],
   },
   {
-    name: { vi: 'Quần short bóng đá Kinetix Match', en: 'Kinetix Match Football Shorts' },
-    slug: { vi: 'quan-short-bong-da-kinetix-match', en: 'kinetix-match-football-shorts' },
-    description: {
-      vi: 'Nhẹ, thoáng, cạp thun có dây rút.',
-      en: 'Light and airy, with an elastic drawstring waist.',
-    },
+    name: 'Quần short bóng đá Kinetix Match',
+    slug: 'quan-short-bong-da-kinetix-match',
+    description: 'Nhẹ, thoáng, cạp thun có dây rút.',
     brand: 'kinetix',
     category: 'shorts',
     gender: 'men',
@@ -227,12 +179,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.WHITE, COLORS.BLACK, COLORS.RED],
   },
   {
-    name: { vi: 'Quần legging yoga Stridex Soft', en: 'Stridex Soft Yoga Leggings' },
-    slug: { vi: 'quan-legging-yoga-stridex-soft', en: 'stridex-soft-yoga-leggings' },
-    description: {
-      vi: 'Cạp cao, co giãn tốt, không lộ khi vận động mạnh.',
-      en: 'High waist, great stretch, and fully opaque during intense movement.',
-    },
+    name: 'Quần legging yoga Stridex Soft',
+    slug: 'quan-legging-yoga-stridex-soft',
+    description: 'Cạp cao, co giãn tốt, không lộ khi vận động mạnh.',
     brand: 'stridex',
     category: 'leggings',
     gender: 'women',
@@ -242,12 +191,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.BLUE, COLORS.GREEN],
   },
   {
-    name: { vi: 'Quần bơi nam Vietrun Wave', en: "Vietrun Wave Men's Swim Shorts" },
-    slug: { vi: 'quan-boi-nam-vietrun-wave', en: 'vietrun-wave-mens-swim-shorts' },
-    description: {
-      vi: 'Vải chống clo, khô nhanh, có lớp lót lưới.',
-      en: 'Chlorine-resistant, quick-drying fabric with a mesh liner.',
-    },
+    name: 'Quần bơi nam Vietrun Wave',
+    slug: 'quan-boi-nam-vietrun-wave',
+    description: 'Vải chống clo, khô nhanh, có lớp lót lưới.',
     brand: 'vietrun',
     category: 'shorts',
     gender: 'men',
@@ -257,12 +203,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLUE, COLORS.BLACK],
   },
   {
-    name: { vi: 'Tất chạy bộ Aeroflex Grip', en: 'Aeroflex Grip Running Socks' },
-    slug: { vi: 'tat-chay-bo-aeroflex-grip', en: 'aeroflex-grip-running-socks' },
-    description: {
-      vi: 'Cổ thấp, đệm gót chống phồng rộp, bộ 3 đôi.',
-      en: 'Low-cut with heel padding that prevents blisters, in a 3-pair pack.',
-    },
+    name: 'Tất chạy bộ Aeroflex Grip',
+    slug: 'tat-chay-bo-aeroflex-grip',
+    description: 'Cổ thấp, đệm gót chống phồng rộp, bộ 3 đôi.',
     brand: 'aeroflex',
     category: 'socks',
     gender: 'unisex',
@@ -272,12 +215,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.WHITE, COLORS.BLACK],
   },
   {
-    name: { vi: 'Tất bóng đá Kinetix High', en: 'Kinetix High Football Socks' },
-    slug: { vi: 'tat-bong-da-kinetix-high', en: 'kinetix-high-football-socks' },
-    description: {
-      vi: 'Tất cổ cao, độ co giãn tốt, ôm bắp chân.',
-      en: 'High-cut socks with great stretch that hug the calf.',
-    },
+    name: 'Tất bóng đá Kinetix High',
+    slug: 'tat-bong-da-kinetix-high',
+    description: 'Tất cổ cao, độ co giãn tốt, ôm bắp chân.',
     brand: 'kinetix',
     category: 'socks',
     gender: 'men',
@@ -287,12 +227,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.RED, COLORS.BLUE, COLORS.WHITE],
   },
   {
-    name: { vi: 'Balo thể thao Stridex Gear 25L', en: 'Stridex Gear 25L Sports Backpack' },
-    slug: { vi: 'balo-the-thao-stridex-gear-25l', en: 'stridex-gear-25l-sports-backpack' },
-    description: {
-      vi: 'Ngăn giày riêng, chống nước, vừa laptop 15 inch.',
-      en: 'A separate shoe compartment, water-resistant, and fits a 15-inch laptop.',
-    },
+    name: 'Balo thể thao Stridex Gear 25L',
+    slug: 'balo-the-thao-stridex-gear-25l',
+    description: 'Ngăn giày riêng, chống nước, vừa laptop 15 inch.',
     brand: 'stridex',
     category: 'bags',
     gender: 'unisex',
@@ -302,12 +239,9 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = Object.freeze([
     colors: [COLORS.BLACK, COLORS.GRAY],
   },
   {
-    name: { vi: 'Túi đựng thảm yoga Vietrun', en: 'Vietrun Yoga Mat Bag' },
-    slug: { vi: 'tui-trong-yoga-vietrun-mat-bag', en: 'vietrun-yoga-mat-bag' },
-    description: {
-      vi: 'Dây đeo chéo, vải bố bền, đựng vừa thảm 6mm.',
-      en: 'A crossbody strap and durable canvas, sized for a 6mm mat.',
-    },
+    name: 'Túi đựng thảm yoga Vietrun',
+    slug: 'tui-trong-yoga-vietrun-mat-bag',
+    description: 'Dây đeo chéo, vải bố bền, đựng vừa thảm 6mm.',
     brand: 'vietrun',
     category: 'bags',
     gender: 'women',

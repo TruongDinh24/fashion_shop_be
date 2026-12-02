@@ -11,7 +11,7 @@ import { useAdminTestContext } from '../helpers/admin-test-context.js';
 import { ADMIN_PATHS, UNKNOWN_ID, type ErrorBody } from '../helpers/admin-catalog-api.js';
 
 const UNKNOWN_CODE = 'ghost';
-const NAMES = { vi: { name: 'Thử' } } as const;
+const NAME = 'Thử';
 
 type Operation = (app: Express) => Test;
 
@@ -43,21 +43,15 @@ const OPERATIONS: readonly (readonly [string, Operation])[] = [
     '/admin/categories',
     ADMIN_PATHS.CATEGORIES,
     UNKNOWN_ID,
-    { translations: NAMES },
+    { name: NAME },
     { sortOrder: 1 },
   ),
-  ...crudOperations(
-    '/admin/sports',
-    ADMIN_PATHS.SPORTS,
-    UNKNOWN_ID,
-    { translations: NAMES },
-    { translations: { vi: { name: 'X' } } },
-  ),
+  ...crudOperations('/admin/sports', ADMIN_PATHS.SPORTS, UNKNOWN_ID, { name: NAME }, { name: 'X' }),
   ...crudOperations(
     '/admin/colors',
     ADMIN_PATHS.COLORS,
     UNKNOWN_CODE,
-    { code: 'teal', labels: { vi: 'Xanh ngọc' } },
+    { code: 'teal', label: 'Xanh ngọc' },
     { hex: '#008080' },
   ),
   ['GET /admin/catalog/options', (app) => request(app).get(ADMIN_PATHS.OPTIONS)],

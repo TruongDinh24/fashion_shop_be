@@ -1,7 +1,6 @@
 import {
   ADMIN_PRODUCT_MESSAGES,
   EMPTY_SLUG_CODE,
-  REFERENCE_FIELDS,
   SLUG_RULES,
 } from '../../constants/admin-products.constants.js';
 import { UnprocessableEntityError } from '../../lib/errors/http-errors.js';
@@ -22,9 +21,4 @@ export function deriveSlugBase(name: string, path: readonly (string | number)[])
     });
   }
   return base;
-}
-
-/** Path of a translation field in 422 details, e.g. `translations.vi.slug`. */
-export function translationPath(locale: string, field: string): readonly (string | number)[] {
-  return [REFERENCE_FIELDS.TRANSLATIONS, locale, field];
 }

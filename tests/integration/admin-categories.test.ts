@@ -1,9 +1,9 @@
-/** Admin category CRUD (two-level tree, vi/en translations) on the real test database. */
+/** Admin category CRUD (two-level tree) on the real test database. */
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { ERROR_CODES } from '../../src/constants/error-codes.constants.js';
 import { HTTP_STATUS } from '../../src/constants/http-status.constants.js';
-import { CATEGORY_SLUGS, CATEGORY_SLUGS_EN, PRODUCT_SLUGS } from '../helpers/catalog-fixtures.js';
+import { CATEGORY_SLUGS, PRODUCT_SLUGS } from '../helpers/catalog-fixtures.js';
 import { useAdminTestContext } from '../helpers/admin-test-context.js';
 import {
   ADMIN_PATHS,
@@ -28,10 +28,10 @@ describe('admin categories (real database)', () => {
     return adminClient(context.testApp.app, user.token);
   }
 
-  async function categoryId(viSlug: string): Promise<string> {
+  async function categoryId(slug: string): Promise<string> {
     const result = await context.testApp.pool.query<{ id: string }>(
-      "SELECT category_id AS id FROM category_translations WHERE locale = 'vi' AND slug = $1",
-      [viSlug],
+      'SELECT id FROM categories WHERE slug = $1',
+      [slug],
     );
     return result.rows[0]?.id ?? '';
   }
@@ -50,21 +50,19 @@ describe('admin categories (real database)', () => {
     return (response.body as CategoryItem).data.category;
   }
 
-  it('lists the whole tree flat with parents, counts and both languages', async () => {
+  it('lists the whole tree flat with parents and counts', async () => {
     const api = await admin();
 
     const response = await api.get(ADMIN_PATHS.CATEGORIES);
 
     expect(response.status).toBe(HTTP_STATUS.OK);
     const items = (response.body as ListBody<CategoryJson>).data.items;
-    const shoes = items.find((item) => item.translations.vi.slug === CATEGORY_SLUGS.SHOES);
-    const running = items.find(
-      (item) => item.translations.vi.slug === CATEGORY_SLUGS.RUNNING_SHOES,
-    );
-    const apparel = items.find((item) => item.translations.vi.slug === CATEGORY_SLUGS.APPAREL);
+    const shoes = items.find((item) => item.slug === CATEGORY_SLUGS.SHOES);
+    const running = items.find((item) => item.slug === CATEGORY_SLUGS.RUNNING_SHOES);
+    const apparel = items.find((item) => item.slug === CATEGORY_SLUGS.APPAREL);
     expect(items).toHaveLength(3);
-    expect(shoes).toMatchObject({ parentId: null, childCount: 1, productCount: 0 });
-    expect(shoes?.translations.en?.slug).toBe(CATEGORY_SLUGS_EN.SHOES);
+    expect(shoes).toMatchObject({ name: 'Giày', parentId: null, childCount: 1, productCount: 0 });
+    expect(shoes).not.toHaveProperty('translations');
     expect(running).toMatchObject({ parentId: shoes?.id, childCount: 0, productCount: 3 });
     expect(apparel).toMatchObject({ parentId: null, childCount: 0, productCount: 3 });
   });
@@ -76,37 +74,36 @@ describe('admin categories (real database)', () => {
     const found = await api.get(`${ADMIN_PATHS.CATEGORIES}/${id}`);
     const missing = await api.get(`${ADMIN_PATHS.CATEGORIES}/${UNKNOWN_ID}`);
 
-    expect((found.body as CategoryItem).data.category.translations.vi.slug).toBe(
-      CATEGORY_SLUGS.APPAREL,
-    );
+    expect((found.body as CategoryItem).data.category.slug).toBe(CATEGORY_SLUGS.APPAREL);
     expect(missing.status).toBe(HTTP_STATUS.NOT_FOUND);
     expect((missing.body as ErrorBody).error.code).toBe(ERROR_CODES.CATEGORY_NOT_FOUND);
   });
 
-  it('creates a top-level category from a Vietnamese name alone', async () => {
-    const category = await create({ translations: { vi: { name: 'Phụ kiện' } } });
+  it('creates a top-level category from a name alone', async () => {
+    const category = await create({ name: 'Phụ kiện' });
 
     expect(category.parentId).toBeNull();
     expect(category.sortOrder).toBe(0);
-    expect(category.translations.vi).toEqual({ name: 'Phụ kiện', slug: 'phu-kien' });
-    expect(category.translations.en).toBeNull();
+    expect(category).toMatchObject({ name: 'Phụ kiện', slug: 'phu-kien' });
     expect(category.productCount).toBe(0);
   });
 
-  it('creates a sub-category with both languages and explicit slugs', async () => {
+  it('creates a sub-category with an explicit slug', async () => {
     const parent = await categoryId(CATEGORY_SLUGS.APPAREL);
 
     const category = await create({
       parentId: parent,
       sortOrder: 5,
-      translations: {
-        vi: { name: 'Áo thun', slug: 'ao-thun' },
-        en: { name: 'T-shirts' },
-      },
+      name: 'Áo thun',
+      slug: 'ao-thun',
     });
 
-    expect(category).toMatchObject({ parentId: parent, sortOrder: 5 });
-    expect(category.translations.en).toEqual({ name: 'T-shirts', slug: 't-shirts' });
+    expect(category).toMatchObject({
+      parentId: parent,
+      sortOrder: 5,
+      name: 'Áo thun',
+      slug: 'ao-thun',
+    });
   });
 
   it('answers 422 CATEGORY_PARENT_INVALID for an unknown parent or a parent that is a sub-category', async () => {
@@ -115,11 +112,11 @@ describe('admin categories (real database)', () => {
 
     const unknown = await api.post(ADMIN_PATHS.CATEGORIES, {
       parentId: UNKNOWN_ID,
-      translations: { vi: { name: 'Mồ côi' } },
+      name: 'Mồ côi',
     });
     const tooDeep = await api.post(ADMIN_PATHS.CATEGORIES, {
       parentId: subCategory,
-      translations: { vi: { name: 'Cấp ba' } },
+      name: 'Cấp ba',
     });
 
     expect(unknown.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
@@ -129,34 +126,28 @@ describe('admin categories (real database)', () => {
     expect((tooDeep.body as ErrorBody).error.code).toBe(ERROR_CODES.CATEGORY_PARENT_INVALID);
   });
 
-  it('answers 409 CATEGORY_SLUG_TAKEN for a taken Vietnamese slug', async () => {
-    const api = await admin();
-
-    const response = await api.post(ADMIN_PATHS.CATEGORIES, {
-      translations: { vi: { name: 'Trùng', slug: CATEGORY_SLUGS.SHOES } },
-    });
-
-    expect(response.status).toBe(HTTP_STATUS.CONFLICT);
-    expect((response.body as ErrorBody).error.code).toBe(ERROR_CODES.CATEGORY_SLUG_TAKEN);
-  });
-
-  it('rolls back the whole create when the English slug is taken (no partial category)', async () => {
+  it('answers 409 CATEGORY_SLUG_TAKEN for a taken slug and creates nothing', async () => {
     const api = await admin();
     const before = await categoryCount();
 
     const response = await api.post(ADMIN_PATHS.CATEGORIES, {
-      translations: {
-        vi: { name: 'Mới hoàn toàn' },
-        en: { name: 'Clash', slug: CATEGORY_SLUGS_EN.SHOES },
-      },
+      name: 'Trùng',
+      slug: CATEGORY_SLUGS.SHOES,
     });
 
     expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+    expect((response.body as ErrorBody).error.code).toBe(ERROR_CODES.CATEGORY_SLUG_TAKEN);
     expect(await categoryCount()).toBe(before);
-    const leaked = await context.testApp.pool.query(
-      "SELECT 1 FROM category_translations WHERE locale = 'vi' AND slug = 'moi-hoan-toan'",
-    );
-    expect(leaked.rowCount).toBe(0);
+  });
+
+  it('rejects the old translations body with 400', async () => {
+    const api = await admin();
+
+    const response = await api.post(ADMIN_PATHS.CATEGORIES, {
+      translations: { vi: { name: 'Mũ' } },
+    });
+
+    expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
   });
 
   it('keeps the slug when a name is edited and changes it when asked', async () => {
@@ -164,41 +155,22 @@ describe('admin categories (real database)', () => {
     const id = await categoryId(CATEGORY_SLUGS.APPAREL);
 
     const renamed = await api.patch(`${ADMIN_PATHS.CATEGORIES}/${id}`, {
-      translations: { vi: { name: 'Quần áo thể thao' } },
+      name: 'Quần áo thể thao',
     });
     const reslugged = await api.patch(`${ADMIN_PATHS.CATEGORIES}/${id}`, {
-      translations: { vi: { slug: 'quan-ao-the-thao' } },
+      slug: 'quan-ao-the-thao',
     });
 
-    expect((renamed.body as CategoryItem).data.category.translations.vi).toEqual({
+    expect((renamed.body as CategoryItem).data.category).toMatchObject({
       name: 'Quần áo thể thao',
       slug: CATEGORY_SLUGS.APPAREL,
     });
-    expect((reslugged.body as CategoryItem).data.category.translations.vi.slug).toBe(
-      'quan-ao-the-thao',
-    );
-  });
-
-  it('adds an English translation (name required), then removes it with null', async () => {
-    const api = await admin();
-    const created = await create({ translations: { vi: { name: 'Mũ' } } });
-    const url = `${ADMIN_PATHS.CATEGORIES}/${created.id}`;
-
-    const withoutName = await api.patch(url, { translations: { en: { slug: 'hats' } } });
-    const added = await api.patch(url, { translations: { en: { name: 'Hats' } } });
-    const removed = await api.patch(url, { translations: { en: null } });
-
-    expect(withoutName.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
-    expect((added.body as CategoryItem).data.category.translations.en).toEqual({
-      name: 'Hats',
-      slug: 'hats',
-    });
-    expect((removed.body as CategoryItem).data.category.translations.en).toBeNull();
+    expect((reslugged.body as CategoryItem).data.category.slug).toBe('quan-ao-the-thao');
   });
 
   it('updates sortOrder and moves a childless category under a top-level one and back', async () => {
     const api = await admin();
-    const lonely = await create({ translations: { vi: { name: 'Lẻ loi' } } });
+    const lonely = await create({ name: 'Lẻ loi' });
     const parent = await categoryId(CATEGORY_SLUGS.APPAREL);
     const url = `${ADMIN_PATHS.CATEGORIES}/${lonely.id}`;
 
@@ -253,7 +225,7 @@ describe('admin categories (real database)', () => {
     const id = await categoryId(CATEGORY_SLUGS.APPAREL);
 
     const taken = await api.patch(`${ADMIN_PATHS.CATEGORIES}/${id}`, {
-      translations: { vi: { slug: CATEGORY_SLUGS.SHOES } },
+      slug: CATEGORY_SLUGS.SHOES,
     });
     const missing = await api.patch(`${ADMIN_PATHS.CATEGORIES}/${UNKNOWN_ID}`, { sortOrder: 1 });
     const empty = await api.patch(`${ADMIN_PATHS.CATEGORIES}/${id}`, {});
@@ -264,20 +236,15 @@ describe('admin categories (real database)', () => {
     expect(empty.status).toBe(HTTP_STATUS.BAD_REQUEST);
   });
 
-  it('deletes an unused category with 204 (its translations go with it)', async () => {
+  it('deletes an unused category with 204', async () => {
     const api = await admin();
-    const created = await create({
-      translations: { vi: { name: 'Tạm' }, en: { name: 'Temp' } },
-    });
+    const created = await create({ name: 'Tạm' });
 
     const removed = await api.delete(`${ADMIN_PATHS.CATEGORIES}/${created.id}`);
+    const again = await api.get(`${ADMIN_PATHS.CATEGORIES}/${created.id}`);
 
     expect(removed.status).toBe(HTTP_STATUS.NO_CONTENT);
-    const leftovers = await context.testApp.pool.query(
-      'SELECT 1 FROM category_translations WHERE category_id = $1',
-      [created.id],
-    );
-    expect(leftovers.rowCount).toBe(0);
+    expect(again.status).toBe(HTTP_STATUS.NOT_FOUND);
   });
 
   it('refuses to delete a category with products or with sub-categories: 409 CATEGORY_IN_USE', async () => {
@@ -316,7 +283,8 @@ describe('admin categories (real database)', () => {
     const running = await categoryId(CATEGORY_SLUGS.RUNNING_SHOES);
 
     await api.patch(`${ADMIN_PATHS.CATEGORIES}/${running}`, {
-      translations: { vi: { name: 'Giày chạy bộ mới', slug: 'giay-chay-bo-moi' } },
+      name: 'Giày chạy bộ mới',
+      slug: 'giay-chay-bo-moi',
     });
 
     const filters = await request(context.testApp.app).get(PUBLIC_PATHS.FILTERS);

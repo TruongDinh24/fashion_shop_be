@@ -1,27 +1,17 @@
-import { and, asc, count, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { PUBLIC_PRODUCT_STATUS, type ProductSort } from '../../constants/catalog.constants.js';
 import type { Database } from '../../db/client.js';
 import {
   brands,
+  categories,
   colors,
   productImages,
   productSports,
   productVariants,
   products,
+  sports,
 } from '../../db/schema/index.js';
 import { buildProductConditions, effectiveVariantPrice } from './products.filters.js';
-import {
-  categoryDefault,
-  categorySelected,
-  colorDefault,
-  colorSelected,
-  joinOn,
-  localized,
-  productDefault,
-  productSelected,
-  sportDefault,
-  sportSelected,
-} from './products.localization.js';
 import type {
   ProductDetail,
   ProductImageView,
@@ -55,14 +45,14 @@ const ORDER_BY: Readonly<Record<ProductSort, readonly SQL[]>> = Object.freeze({
 
 const listColumns = {
   id: products.id,
-  slug: localized.productSlug,
-  name: localized.productName,
+  slug: products.slug,
+  name: products.name,
   gender: products.gender,
   currency: products.currency,
   brandName: brands.name,
   brandSlug: brands.slug,
-  categoryName: localized.categoryName,
-  categorySlug: localized.categorySlug,
+  categoryName: categories.name,
+  categorySlug: categories.slug,
   thumbnailUrl,
   priceMin,
   priceMax,
@@ -71,32 +61,21 @@ const listColumns = {
 export function createProductsRepository(db: Database): ProductsRepository {
   const repository: ProductsRepository = {
     async list(params) {
-      const { locale } = params;
       const conditions = buildProductConditions(db, params);
 
-      // Page rows and total run in parallel. Brand, translations, thumbnail and price range come
-      // from joins/scalar subqueries, so the page costs one query regardless of its size. Only
-      // products and categories that have a default-language translation are listed (the INNER
-      // JOINs); the total joins them too so it always matches the rows.
+      // Page rows and total run in parallel. Brand, category, thumbnail and price range come
+      // from joins/scalar subqueries, so the page costs one query regardless of its size.
       const [rows, [totals]] = await Promise.all([
         db
           .select(listColumns)
           .from(products)
           .innerJoin(brands, eq(brands.id, products.brandId))
-          .innerJoin(productDefault, joinOn.productDefault())
-          .leftJoin(productSelected, joinOn.productSelected(locale))
-          .innerJoin(categoryDefault, joinOn.categoryDefault())
-          .leftJoin(categorySelected, joinOn.categorySelected(locale))
+          .innerJoin(categories, eq(categories.id, products.categoryId))
           .where(conditions)
           .orderBy(...ORDER_BY[params.sort])
           .limit(params.limit)
           .offset(params.offset),
-        db
-          .select({ total: count() })
-          .from(products)
-          .innerJoin(productDefault, joinOn.productDefault())
-          .innerJoin(categoryDefault, joinOn.categoryDefault())
-          .where(conditions),
+        db.select({ total: count() }).from(products).where(conditions),
       ]);
 
       return {
@@ -105,28 +84,18 @@ export function createProductsRepository(db: Database): ProductsRepository {
       };
     },
 
-    async findBySlug(slug, locale) {
-      // The slug is the one the list shows: the requested language's, or, when the product has no
-      // translation in it, the default language's. Selected-language matches win a (rare) tie.
-      const matchesShownSlug = or(
-        eq(productSelected.slug, slug),
-        and(isNull(productSelected.productId), eq(productDefault.slug, slug)),
-      );
+    async findBySlug(slug) {
       const [row] = await db
         .select({
           ...listColumns,
-          description: localized.productDescription,
+          description: products.description,
           basePrice: products.basePrice,
           createdAt: products.createdAt,
         })
         .from(products)
         .innerJoin(brands, eq(brands.id, products.brandId))
-        .innerJoin(productDefault, joinOn.productDefault())
-        .leftJoin(productSelected, joinOn.productSelected(locale))
-        .innerJoin(categoryDefault, joinOn.categoryDefault())
-        .leftJoin(categorySelected, joinOn.categorySelected(locale))
-        .where(and(eq(products.status, PUBLIC_PRODUCT_STATUS), matchesShownSlug))
-        .orderBy(asc(sql`(${productSelected.productId} is null)`))
+        .innerJoin(categories, eq(categories.id, products.categoryId))
+        .where(and(eq(products.status, PUBLIC_PRODUCT_STATUS), eq(products.slug, slug)))
         .limit(1);
       if (row === undefined) {
         return undefined;
@@ -140,14 +109,12 @@ export function createProductsRepository(db: Database): ProductsRepository {
             size: productVariants.size,
             colorCode: productVariants.colorCode,
             colorHex: colors.hex,
-            colorLabel: localized.colorLabel,
+            colorLabel: colors.label,
             price: productVariants.price,
             stockQuantity: productVariants.stockQuantity,
           })
           .from(productVariants)
           .innerJoin(colors, eq(colors.code, productVariants.colorCode))
-          .leftJoin(colorDefault, joinOn.colorDefault())
-          .leftJoin(colorSelected, joinOn.colorSelected(locale))
           .where(eq(productVariants.productId, row.id))
           .orderBy(
             asc(productVariants.colorCode),
@@ -160,12 +127,11 @@ export function createProductsRepository(db: Database): ProductsRepository {
           .where(eq(productImages.productId, row.id))
           .orderBy(asc(productImages.position), asc(productImages.id)),
         db
-          .select({ name: localized.sportName, slug: localized.sportSlug })
+          .select({ name: sports.name, slug: sports.slug })
           .from(productSports)
-          .innerJoin(sportDefault, joinOn.sportDefault())
-          .leftJoin(sportSelected, joinOn.sportSelected(locale))
+          .innerJoin(sports, eq(sports.id, productSports.sportId))
           .where(eq(productSports.productId, row.id))
-          .orderBy(asc(localized.sportName)),
+          .orderBy(asc(sports.name)),
       ]);
 
       const variants = variantRows.map((variant): ProductVariantView =>
@@ -185,7 +151,7 @@ export function createProductsRepository(db: Database): ProductsRepository {
         Object.freeze({
           id: image.id,
           url: image.url,
-          // No stored alt text: describe the picture with the product name in this language.
+          // No stored alt text: describe the picture with the product name.
           alt: image.alt === '' ? row.name : image.alt,
           position: image.position,
           variantId: image.variantId,

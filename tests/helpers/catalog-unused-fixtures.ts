@@ -1,18 +1,14 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { createDatabase } from '../../src/db/client.js';
 import {
   brands,
   categories,
-  categoryTranslations,
   colors,
-  colorTranslations,
   productSports,
-  productTranslations,
   productVariants,
   products,
   sports,
-  sportTranslations,
 } from '../../src/db/schema/index.js';
 import { CATEGORY_SLUGS } from './catalog-fixture-data.js';
 
@@ -47,9 +43,9 @@ const DRAFT_PRODUCT_SLUG = 'san-pham-nhap-rieng';
 async function categoryIdBySlug(pool: Pool, slug: string): Promise<string> {
   const db = createDatabase(pool);
   const [row] = await db
-    .select({ id: categoryTranslations.categoryId })
-    .from(categoryTranslations)
-    .where(and(eq(categoryTranslations.locale, 'vi'), eq(categoryTranslations.slug, slug)));
+    .select({ id: categories.id })
+    .from(categories)
+    .where(eq(categories.slug, slug));
   if (row === undefined) {
     throw new Error(`Fixture category not found: ${slug}`);
   }
@@ -59,21 +55,16 @@ async function categoryIdBySlug(pool: Pool, slug: string): Promise<string> {
 async function insertCategory(
   pool: Pool,
   parentId: string | null,
-  vi: { readonly name: string; readonly slug: string },
-  en: { readonly name: string; readonly slug: string },
+  text: { readonly name: string; readonly slug: string },
 ): Promise<string> {
   const db = createDatabase(pool);
   const [category] = await db
     .insert(categories)
-    .values({ parentId })
+    .values({ parentId, ...text })
     .returning({ id: categories.id });
   if (category === undefined) {
-    throw new Error(`Failed to insert category ${vi.slug}`);
+    throw new Error(`Failed to insert category ${text.slug}`);
   }
-  await db.insert(categoryTranslations).values([
-    { categoryId: category.id, locale: 'vi', ...vi },
-    { categoryId: category.id, locale: 'en', ...en },
-  ]);
   return category.id;
 }
 
@@ -87,29 +78,19 @@ export async function insertUnusedCatalogRows(pool: Pool): Promise<void> {
     .returning({ id: brands.id });
 
   const shoesId = await categoryIdBySlug(pool, CATEGORY_SLUGS.SHOES);
-  const draftCategoryId = await insertCategory(
-    pool,
-    shoesId,
-    { name: 'Giày bóng đá', slug: UNUSED.CATEGORY_DRAFT_ONLY },
-    { name: 'Football boots', slug: 'football-boots' },
-  );
-  await insertCategory(
-    pool,
-    null,
-    { name: 'Phụ kiện', slug: UNUSED.CATEGORY_NO_PRODUCTS },
-    { name: 'Accessories', slug: 'accessories' },
-  );
+  const draftCategoryId = await insertCategory(pool, shoesId, {
+    name: 'Giày bóng đá',
+    slug: UNUSED.CATEGORY_DRAFT_ONLY,
+  });
+  await insertCategory(pool, null, { name: 'Phụ kiện', slug: UNUSED.CATEGORY_NO_PRODUCTS });
 
-  const [swimming] = await db.insert(sports).values({}).returning({ id: sports.id });
+  const [swimming] = await db
+    .insert(sports)
+    .values({ name: 'Bơi lội', slug: UNUSED.SPORT_DRAFT_ONLY })
+    .returning({ id: sports.id });
   await db.insert(colors).values([
-    { code: UNUSED.COLOR_DRAFT_ONLY, hex: '#DC2626' },
-    { code: UNUSED.COLOR_NO_VARIANTS, hex: '#16A34A' },
-  ]);
-  await db.insert(colorTranslations).values([
-    { colorCode: UNUSED.COLOR_DRAFT_ONLY, locale: 'vi', label: 'Đỏ' },
-    { colorCode: UNUSED.COLOR_DRAFT_ONLY, locale: 'en', label: 'Red' },
-    { colorCode: UNUSED.COLOR_NO_VARIANTS, locale: 'vi', label: 'Xanh lá' },
-    { colorCode: UNUSED.COLOR_NO_VARIANTS, locale: 'en', label: 'Green' },
+    { code: UNUSED.COLOR_DRAFT_ONLY, hex: '#DC2626', label: 'Đỏ' },
+    { code: UNUSED.COLOR_NO_VARIANTS, hex: '#16A34A', label: 'Xanh lá' },
   ]);
 
   if (draftBrand === undefined || swimming === undefined) {
@@ -118,6 +99,8 @@ export async function insertUnusedCatalogRows(pool: Pool): Promise<void> {
   const [product] = await db
     .insert(products)
     .values({
+      name: 'Sản phẩm nháp riêng',
+      slug: DRAFT_PRODUCT_SLUG,
       brandId: draftBrand.id,
       categoryId: draftCategoryId,
       gender: 'kids',
@@ -129,17 +112,6 @@ export async function insertUnusedCatalogRows(pool: Pool): Promise<void> {
     throw new Error('Failed to insert the draft-only product');
   }
 
-  await db.insert(productTranslations).values({
-    productId: product.id,
-    locale: 'vi',
-    name: 'Sản phẩm nháp riêng',
-    slug: DRAFT_PRODUCT_SLUG,
-    description: '',
-  });
-  await db.insert(sportTranslations).values([
-    { sportId: swimming.id, locale: 'vi', name: 'Bơi lội', slug: UNUSED.SPORT_DRAFT_ONLY },
-    { sportId: swimming.id, locale: 'en', name: 'Swimming', slug: 'swimming' },
-  ]);
   await db.insert(productSports).values({ productId: product.id, sportId: swimming.id });
   await db.insert(productVariants).values({
     productId: product.id,

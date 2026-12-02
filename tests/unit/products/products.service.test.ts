@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOCALES, PAGINATION } from '../../../src/constants/catalog.constants.js';
+import { PAGINATION } from '../../../src/constants/catalog.constants.js';
 import { ERROR_CODES } from '../../../src/constants/error-codes.constants.js';
 import { NotFoundError } from '../../../src/lib/errors/http-errors.js';
 import {
@@ -52,7 +52,7 @@ describe('products service', () => {
 
   describe('list', () => {
     it('converts page/limit into limit/offset for the repository', async () => {
-      await service.list({ page: 3, limit: 10, sort: 'newest', locale: 'vi' });
+      await service.list({ page: 3, limit: 10, sort: 'newest' });
 
       expect(listMock).toHaveBeenCalledWith(
         expect.objectContaining({ limit: 10, offset: 20, sort: 'newest' }),
@@ -60,13 +60,13 @@ describe('products service', () => {
     });
 
     it('starts at offset 0 on the first page', async () => {
-      await service.list({ page: PAGINATION.FIRST_PAGE, limit: 20, sort: 'newest', locale: 'vi' });
+      await service.list({ page: PAGINATION.FIRST_PAGE, limit: 20, sort: 'newest' });
 
       expect(listMock).toHaveBeenCalledWith(expect.objectContaining({ offset: 0 }));
     });
 
     it('does not leak page into the repository parameters', async () => {
-      await service.list({ page: 2, limit: 10, sort: 'newest', locale: 'vi' });
+      await service.list({ page: 2, limit: 10, sort: 'newest' });
 
       expect(listMock.mock.calls[0]?.[0]).not.toHaveProperty('page');
     });
@@ -76,7 +76,6 @@ describe('products service', () => {
         page: 1,
         limit: 20,
         sort: 'price_asc',
-        locale: 'vi',
         search: 'giay',
         brand: 'aeroflex',
         minPrice: 100,
@@ -92,14 +91,8 @@ describe('products service', () => {
       );
     });
 
-    it.each(LOCALES)('passes the %s locale to the repository', async (locale) => {
-      await service.list({ page: 1, limit: 20, sort: 'newest', locale });
-
-      expect(listMock).toHaveBeenCalledWith(expect.objectContaining({ locale }));
-    });
-
     it('returns items with pagination metadata', async () => {
-      const result = await service.list({ page: 2, limit: 20, sort: 'newest', locale: 'vi' });
+      const result = await service.list({ page: 2, limit: 20, sort: 'newest' });
 
       expect(result.items).toEqual([LIST_ITEM]);
       expect(result.pagination).toEqual({
@@ -113,7 +106,7 @@ describe('products service', () => {
     it('reports zero pages when nothing matches', async () => {
       listMock.mockResolvedValueOnce({ items: [], total: 0 });
 
-      const result = await service.list({ page: 1, limit: 20, sort: 'newest', locale: 'vi' });
+      const result = await service.list({ page: 1, limit: 20, sort: 'newest' });
 
       expect(result.pagination).toEqual({ page: 1, limit: 20, total: 0, totalPages: 0 });
     });
@@ -121,20 +114,14 @@ describe('products service', () => {
 
   describe('getBySlug', () => {
     it('returns the product detail', async () => {
-      await expect(service.getBySlug(DETAIL.slug, 'vi')).resolves.toEqual(DETAIL);
-      expect(findBySlugMock).toHaveBeenCalledWith(DETAIL.slug, 'vi');
-    });
-
-    it.each(LOCALES)('looks the slug up in the %s locale', async (locale) => {
-      await service.getBySlug(DETAIL.slug, locale);
-
-      expect(findBySlugMock).toHaveBeenCalledWith(DETAIL.slug, locale);
+      await expect(service.getBySlug(DETAIL.slug)).resolves.toEqual(DETAIL);
+      expect(findBySlugMock).toHaveBeenCalledWith(DETAIL.slug);
     });
 
     it('throws 404 PRODUCT_NOT_FOUND when the slug is unknown', async () => {
       findBySlugMock.mockResolvedValueOnce(undefined);
 
-      const pending = service.getBySlug('missing', 'en');
+      const pending = service.getBySlug('missing');
 
       await expect(pending).rejects.toBeInstanceOf(NotFoundError);
       await expect(pending).rejects.toMatchObject({ code: ERROR_CODES.PRODUCT_NOT_FOUND });

@@ -1,4 +1,4 @@
-/** Admin color CRUD (code is the immutable key; vi/en labels) on the real test database. */
+/** Admin color CRUD (code is the immutable key, one label) on the real test database. */
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { ERROR_CODES } from '../../src/constants/error-codes.constants.js';
@@ -26,14 +26,6 @@ describe('admin colors (real database)', () => {
     return adminClient(context.testApp.app, user.token);
   }
 
-  async function labelRows(code: string): Promise<number> {
-    const result = await context.testApp.pool.query(
-      'SELECT 1 FROM color_translations WHERE color_code = $1',
-      [code],
-    );
-    return result.rowCount ?? 0;
-  }
-
   async function create(body: object): Promise<ColorJson> {
     const api = await admin();
     const response = await api.post(ADMIN_PATHS.COLORS, body);
@@ -41,7 +33,7 @@ describe('admin colors (real database)', () => {
     return (response.body as ColorItem).data.color;
   }
 
-  it('lists every color with its swatch, labels and number of variants using it', async () => {
+  it('lists every color with its swatch, label and number of variants using it', async () => {
     const api = await admin();
 
     const response = await api.get(ADMIN_PATHS.COLORS);
@@ -54,11 +46,8 @@ describe('admin colors (real database)', () => {
       COLOR_CODES.BLUE,
       COLOR_CODES.WHITE,
     ]);
-    expect(byCode.get(COLOR_CODES.BLACK)).toMatchObject({
-      hex: '#111111',
-      labels: { vi: 'Đen', en: 'Black' },
-    });
-    expect(byCode.get(COLOR_CODES.BLUE)?.labels.en).toBeNull();
+    expect(byCode.get(COLOR_CODES.BLACK)).toMatchObject({ hex: '#111111', label: 'Đen' });
+    expect(byCode.get(COLOR_CODES.BLACK)).not.toHaveProperty('labels');
     expect(byCode.get(COLOR_CODES.BLACK)?.variantCount).toBeGreaterThan(0);
   });
 
@@ -69,65 +58,53 @@ describe('admin colors (real database)', () => {
     const missing = await api.get(`${ADMIN_PATHS.COLORS}/ghost`);
     const malformed = await api.get(`${ADMIN_PATHS.COLORS}/Not%20A%20Code`);
 
-    expect((found.body as ColorItem).data.color.labels.vi).toBe('Trắng');
+    expect((found.body as ColorItem).data.color.label).toBe('Trắng');
     expect(missing.status).toBe(HTTP_STATUS.NOT_FOUND);
     expect((missing.body as ErrorBody).error.code).toBe(ERROR_CODES.COLOR_NOT_FOUND);
     expect(malformed.status).toBe(HTTP_STATUS.BAD_REQUEST);
   });
 
-  it('creates a color: hex stored upper-case, English label optional', async () => {
-    const vietnameseOnly = await create({
-      code: 'teal',
-      hex: '#008080',
-      labels: { vi: 'Xanh ngọc' },
-    });
-    const both = await create({
-      code: 'navy-blue',
-      hex: '#1e3a8a',
-      labels: { vi: 'Xanh navy', en: 'Navy' },
-    });
-    const noHex = await create({ code: 'clear', labels: { vi: 'Trong suốt' } });
+  it('creates a color: hex stored upper-case and optional', async () => {
+    const teal = await create({ code: 'teal', hex: '#008080', label: 'Xanh ngọc' });
+    const navy = await create({ code: 'navy-blue', hex: '#1e3a8a', label: 'Xanh navy' });
+    const noHex = await create({ code: 'clear', label: 'Trong suốt' });
 
-    expect(vietnameseOnly).toMatchObject({
+    expect(teal).toMatchObject({
       code: 'teal',
       hex: '#008080',
-      labels: { vi: 'Xanh ngọc', en: null },
+      label: 'Xanh ngọc',
       variantCount: 0,
     });
-    expect(both).toMatchObject({ hex: '#1E3A8A', labels: { vi: 'Xanh navy', en: 'Navy' } });
+    expect(navy).toMatchObject({ hex: '#1E3A8A', label: 'Xanh navy' });
     expect(noHex.hex).toBeNull();
   });
 
-  it('answers 409 COLOR_CODE_TAKEN for a code that exists and leaves its labels untouched', async () => {
+  it('answers 409 COLOR_CODE_TAKEN for a code that exists and leaves its label untouched', async () => {
     const api = await admin();
-    const before = await labelRows(COLOR_CODES.BLACK);
 
     const response = await api.post(ADMIN_PATHS.COLORS, {
       code: COLOR_CODES.BLACK,
-      labels: { vi: 'Đen khác', en: 'Another black' },
+      label: 'Đen khác',
     });
 
     expect(response.status).toBe(HTTP_STATUS.CONFLICT);
     expect((response.body as ErrorBody).error.code).toBe(ERROR_CODES.COLOR_CODE_TAKEN);
-    expect(await labelRows(COLOR_CODES.BLACK)).toBe(before);
     const read = await api.get(`${ADMIN_PATHS.COLORS}/${COLOR_CODES.BLACK}`);
-    expect((read.body as ColorItem).data.color.labels.vi).toBe('Đen');
+    expect((read.body as ColorItem).data.color.label).toBe('Đen');
   });
 
-  it('rejects an uppercase code, a malformed hex and a missing Vietnamese label with 400', async () => {
+  it('rejects an uppercase code, a malformed hex, a missing label and the old labels object with 400', async () => {
     const api = await admin();
 
-    const code = await api.post(ADMIN_PATHS.COLORS, { code: 'Teal', labels: { vi: 'x' } });
-    const hex = await api.post(ADMIN_PATHS.COLORS, {
-      code: 'teal',
-      hex: '008080',
-      labels: { vi: 'x' },
-    });
-    const label = await api.post(ADMIN_PATHS.COLORS, { code: 'teal', labels: { en: 'Teal' } });
+    const code = await api.post(ADMIN_PATHS.COLORS, { code: 'Teal', label: 'x' });
+    const hex = await api.post(ADMIN_PATHS.COLORS, { code: 'teal', hex: '008080', label: 'x' });
+    const label = await api.post(ADMIN_PATHS.COLORS, { code: 'teal' });
+    const labels = await api.post(ADMIN_PATHS.COLORS, { code: 'teal', labels: { vi: 'x' } });
 
     expect(code.status).toBe(HTTP_STATUS.BAD_REQUEST);
     expect(hex.status).toBe(HTTP_STATUS.BAD_REQUEST);
     expect(label.status).toBe(HTTP_STATUS.BAD_REQUEST);
+    expect(labels.status).toBe(HTTP_STATUS.BAD_REQUEST);
   });
 
   it('updates the swatch and clears it with null', async () => {
@@ -141,23 +118,14 @@ describe('admin colors (real database)', () => {
     expect((cleared.body as ColorItem).data.color.hex).toBeNull();
   });
 
-  it('edits labels: change Vietnamese, add English, remove English', async () => {
+  it('edits the label', async () => {
     const api = await admin();
     const url = `${ADMIN_PATHS.COLORS}/${COLOR_CODES.BLUE}`;
 
-    const renamed = await api.patch(url, { labels: { vi: 'Xanh dương đậm' } });
-    const added = await api.patch(url, { labels: { en: 'Blue' } });
-    const removed = await api.patch(url, { labels: { en: null } });
+    const renamed = await api.patch(url, { label: 'Xanh dương đậm' });
 
-    expect((renamed.body as ColorItem).data.color.labels).toEqual({
-      vi: 'Xanh dương đậm',
-      en: null,
-    });
-    expect((added.body as ColorItem).data.color.labels.en).toBe('Blue');
-    expect((removed.body as ColorItem).data.color.labels).toEqual({
-      vi: 'Xanh dương đậm',
-      en: null,
-    });
+    expect(renamed.status).toBe(HTTP_STATUS.OK);
+    expect((renamed.body as ColorItem).data.color.label).toBe('Xanh dương đậm');
   });
 
   it('refuses to change the code with 422 COLOR_CODE_IMMUTABLE but accepts the same code', async () => {
@@ -185,25 +153,20 @@ describe('admin colors (real database)', () => {
 
     const missing = await api.patch(`${ADMIN_PATHS.COLORS}/ghost`, { hex: '#000000' });
     const empty = await api.patch(`${ADMIN_PATHS.COLORS}/${COLOR_CODES.BLACK}`, {});
-    const emptyLabels = await api.patch(`${ADMIN_PATHS.COLORS}/${COLOR_CODES.BLACK}`, {
-      labels: {},
-    });
 
     expect(missing.status).toBe(HTTP_STATUS.NOT_FOUND);
     expect(empty.status).toBe(HTTP_STATUS.BAD_REQUEST);
-    expect(emptyLabels.status).toBe(HTTP_STATUS.BAD_REQUEST);
   });
 
-  it('deletes an unused color with 204 and its labels go with it', async () => {
+  it('deletes an unused color with 204', async () => {
     const api = await admin();
-    await create({ code: 'teal', labels: { vi: 'Xanh ngọc', en: 'Teal' } });
+    await create({ code: 'teal', label: 'Xanh ngọc' });
 
     const removed = await api.delete(`${ADMIN_PATHS.COLORS}/teal`);
     const again = await api.get(`${ADMIN_PATHS.COLORS}/teal`);
 
     expect(removed.status).toBe(HTTP_STATUS.NO_CONTENT);
     expect(again.status).toBe(HTTP_STATUS.NOT_FOUND);
-    expect(await labelRows('teal')).toBe(0);
   });
 
   it('refuses to delete a color that variants use: 409 COLOR_IN_USE with the count', async () => {
@@ -227,19 +190,15 @@ describe('admin colors (real database)', () => {
     expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
   });
 
-  it('shows a renamed label in the public filters, per language', async () => {
+  it('shows a renamed label in the public filters', async () => {
     const api = await admin();
 
-    await api.patch(`${ADMIN_PATHS.COLORS}/${COLOR_CODES.WHITE}`, {
-      labels: { vi: 'Trắng ngà', en: 'Ivory' },
-    });
+    await api.patch(`${ADMIN_PATHS.COLORS}/${COLOR_CODES.WHITE}`, { label: 'Trắng ngà' });
 
-    const vi = await request(context.testApp.app).get(PUBLIC_PATHS.FILTERS);
-    const en = await request(context.testApp.app).get(`${PUBLIC_PATHS.FILTERS}?lang=en`);
+    const filters = await request(context.testApp.app).get(PUBLIC_PATHS.FILTERS);
     const labelOf = (body: FiltersBody): string | undefined =>
       body.data.colors.find((color) => color.code === COLOR_CODES.WHITE)?.label;
 
-    expect(labelOf(vi.body as FiltersBody)).toBe('Trắng ngà');
-    expect(labelOf(en.body as FiltersBody)).toBe('Ivory');
+    expect(labelOf(filters.body as FiltersBody)).toBe('Trắng ngà');
   });
 });

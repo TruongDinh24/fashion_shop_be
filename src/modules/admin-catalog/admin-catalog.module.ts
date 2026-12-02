@@ -5,7 +5,10 @@ import { createAdminBrandsRepository } from './admin-brands.repository.js';
 import { createAdminCategoriesRepository } from './admin-categories.repository.js';
 import { createSizesRepository } from './admin-catalog-options.repository.js';
 import { createAdminCatalogOptionsRouter } from './admin-catalog-options.routes.js';
-import { createAdminCatalogOptionsService } from './admin-catalog-options.service.js';
+import {
+  createAdminCatalogOptionsService,
+  type AdminCatalogOptionsService,
+} from './admin-catalog-options.service.js';
 import {
   createAdminBrandsService,
   createAdminCategoriesService,
@@ -24,6 +27,17 @@ import { createAdminSportsRepository } from './admin-sports.repository.js';
 
 export interface AdminCatalogModuleDependencies extends AdminCatalogRouterDependencies {
   readonly db: Database;
+}
+
+/** The product-form option lists (also used by the product import template). */
+export function createAdminCatalogOptions(db: Database): AdminCatalogOptionsService {
+  return createAdminCatalogOptionsService({
+    brands: createAdminBrandsRepository(db),
+    categories: createAdminCategoriesRepository(db),
+    sports: createAdminSportsRepository(db),
+    colors: createAdminColorsRepository(db),
+    sizes: createSizesRepository(db),
+  });
 }
 
 /**
@@ -60,15 +74,6 @@ export function mountAdminCatalog(router: Router, deps: AdminCatalogModuleDepend
   );
   router.use(
     ROUTES.ADMIN_CATALOG.BASE,
-    createAdminCatalogOptionsRouter({
-      ...guard,
-      service: createAdminCatalogOptionsService({
-        brands,
-        categories,
-        sports,
-        colors,
-        sizes: createSizesRepository(db),
-      }),
-    }),
+    createAdminCatalogOptionsRouter({ ...guard, service: createAdminCatalogOptions(db) }),
   );
 }

@@ -20,14 +20,15 @@ const MISSING_PARENT_ID = '55555555-5555-4555-8555-555555555555';
 function category(
   id: string,
   parentId: string | null,
-  viName: string,
-  viSlug: string,
+  name: string,
+  slug: string,
 ): AdminCategoryView {
   return {
     id,
     parentId,
     sortOrder: 0,
-    translations: { vi: { name: viName, slug: viSlug }, en: null },
+    name,
+    slug,
     productCount: 0,
     childCount: 0,
     createdAt: CREATED_AT,
@@ -47,19 +48,18 @@ describe('buildCategoryOptionTree', () => {
     expect(tree[1]?.children).toEqual([]);
   });
 
-  it('carries both languages of every node', () => {
+  it('carries the name and slug of every node', () => {
     const [node] = buildCategoryOptionTree([
-      {
-        ...category(SHOES_ID, null, 'Giày', 'giay'),
-        translations: {
-          vi: { name: 'Giày', slug: 'giay' },
-          en: { name: 'Shoes', slug: 'shoes' },
-        },
-      },
+      category(SHOES_ID, null, 'Giày', 'giay'),
+      category(RUNNING_ID, SHOES_ID, 'Giày chạy bộ', 'giay-chay-bo'),
     ]);
 
-    expect(node?.translations.vi).toEqual({ name: 'Giày', slug: 'giay' });
-    expect(node?.translations.en).toEqual({ name: 'Shoes', slug: 'shoes' });
+    expect(node).toMatchObject({ id: SHOES_ID, name: 'Giày', slug: 'giay' });
+    expect(node?.children[0]).toEqual({
+      id: RUNNING_ID,
+      name: 'Giày chạy bộ',
+      slug: 'giay-chay-bo',
+    });
   });
 
   it('lists a sub-category whose parent is missing at the top level so it stays reachable', () => {
@@ -79,14 +79,15 @@ describe('admin catalog options service', () => {
   };
   const sport: AdminSportView = {
     id: RUNNING_ID,
-    translations: { vi: { name: 'Chạy bộ', slug: 'chay-bo' }, en: null },
+    name: 'Chạy bộ',
+    slug: 'chay-bo',
     productCount: 2,
     createdAt: CREATED_AT,
   };
   const color: AdminColorView = {
     code: 'black',
+    label: 'Đen',
     hex: '#111111',
-    labels: { vi: 'Đen', en: 'Black' },
     variantCount: 4,
     createdAt: CREATED_AT,
   };
@@ -108,8 +109,8 @@ describe('admin catalog options service', () => {
 
     expect(options.brands).toEqual([{ id: SHOES_ID, name: 'Aeroflex', slug: 'aeroflex' }]);
     expect(options.categories).toHaveLength(1);
-    expect(options.sports).toEqual([{ id: RUNNING_ID, translations: sport.translations }]);
-    expect(options.colors).toEqual([{ code: 'black', hex: '#111111', labels: color.labels }]);
+    expect(options.sports).toEqual([{ id: RUNNING_ID, name: 'Chạy bộ', slug: 'chay-bo' }]);
+    expect(options.colors).toEqual([{ code: 'black', label: 'Đen', hex: '#111111' }]);
     expect(options.genders).toEqual(PRODUCT_GENDERS);
     expect(options.statuses).toEqual(PRODUCT_STATUSES);
     expect(options.sorts).toEqual(ADMIN_PRODUCT_SORTS);

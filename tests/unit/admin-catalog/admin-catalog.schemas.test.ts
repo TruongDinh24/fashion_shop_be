@@ -60,63 +60,52 @@ describe('brand schemas', () => {
 });
 
 describe('category schemas', () => {
-  const vi = { name: 'Giày chạy bộ' };
+  const name = 'Giày chạy bộ';
 
-  it('requires the Vietnamese translation and defaults sortOrder to 0', () => {
-    const result = createCategoryRequestSchemas.body.safeParse({ translations: { vi } });
+  it('requires a name and defaults sortOrder to 0', () => {
+    const result = createCategoryRequestSchemas.body.safeParse({ name });
 
     expect(result.success).toBe(true);
-    expect(result.data).toMatchObject({ sortOrder: 0, translations: { vi: { name: vi.name } } });
-    expect(createCategoryRequestSchemas.body.safeParse({ translations: {} }).success).toBe(false);
+    expect(result.data).toMatchObject({ sortOrder: 0, name });
+    expect(createCategoryRequestSchemas.body.safeParse({}).success).toBe(false);
+    expect(createCategoryRequestSchemas.body.safeParse({ name: '***' }).success).toBe(false);
+  });
+
+  it('rejects the old translations object (strict body)', () => {
     expect(
-      createCategoryRequestSchemas.body.safeParse({ translations: { en: { name: 'Shoes' } } })
-        .success,
+      createCategoryRequestSchemas.body.safeParse({ translations: { vi: { name } } }).success,
     ).toBe(false);
   });
 
   it('accepts a parent id or null and rejects a non-uuid parent', () => {
-    expect(
-      createCategoryRequestSchemas.body.safeParse({ parentId: UUID, translations: { vi } }).success,
-    ).toBe(true);
-    expect(
-      createCategoryRequestSchemas.body.safeParse({ parentId: null, translations: { vi } }).success,
-    ).toBe(true);
-    expect(
-      createCategoryRequestSchemas.body.safeParse({ parentId: 'giay', translations: { vi } })
-        .success,
-    ).toBe(false);
+    expect(createCategoryRequestSchemas.body.safeParse({ parentId: UUID, name }).success).toBe(
+      true,
+    );
+    expect(createCategoryRequestSchemas.body.safeParse({ parentId: null, name }).success).toBe(
+      true,
+    );
+    expect(createCategoryRequestSchemas.body.safeParse({ parentId: 'giay', name }).success).toBe(
+      false,
+    );
   });
 
   it('rejects a negative or fractional sortOrder', () => {
-    expect(
-      createCategoryRequestSchemas.body.safeParse({ sortOrder: -1, translations: { vi } }).success,
-    ).toBe(false);
-    expect(
-      createCategoryRequestSchemas.body.safeParse({ sortOrder: 1.5, translations: { vi } }).success,
-    ).toBe(false);
-  });
-
-  it('merges translation patches on update and lets English be removed with null', () => {
-    const removeEnglish = updateCategoryRequestSchemas.body.safeParse({
-      translations: { en: null },
-    });
-    const renameVietnamese = updateCategoryRequestSchemas.body.safeParse({
-      translations: { vi: { name: 'Giày' } },
-    });
-
-    expect(removeEnglish.success).toBe(true);
-    expect(renameVietnamese.success).toBe(true);
-  });
-
-  it('refuses to remove the Vietnamese translation and empty updates', () => {
-    expect(
-      updateCategoryRequestSchemas.body.safeParse({ translations: { vi: null } }).success,
-    ).toBe(false);
-    expect(updateCategoryRequestSchemas.body.safeParse({}).success).toBe(false);
-    expect(updateCategoryRequestSchemas.body.safeParse({ translations: {} }).success).toBe(false);
-    expect(updateCategoryRequestSchemas.body.safeParse({ translations: { vi: {} } }).success).toBe(
+    expect(createCategoryRequestSchemas.body.safeParse({ sortOrder: -1, name }).success).toBe(
       false,
     );
+    expect(createCategoryRequestSchemas.body.safeParse({ sortOrder: 1.5, name }).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts a partial update and rejects empty or translation-shaped ones', () => {
+    expect(updateCategoryRequestSchemas.body.safeParse({ name: 'Giày' }).success).toBe(true);
+    expect(updateCategoryRequestSchemas.body.safeParse({ slug: 'giay' }).success).toBe(true);
+    expect(updateCategoryRequestSchemas.body.safeParse({}).success).toBe(false);
+    expect(
+      updateCategoryRequestSchemas.body.safeParse({ translations: { vi: { name: 'Giày' } } })
+        .success,
+    ).toBe(false);
   });
 
   it('allows moving a category to the top level with parentId null', () => {
@@ -130,32 +119,27 @@ describe('category schemas', () => {
 });
 
 describe('sport schemas', () => {
-  it('requires the Vietnamese translation', () => {
+  it('requires a name', () => {
+    expect(createSportRequestSchemas.body.safeParse({ name: 'Bóng rổ' }).success).toBe(true);
+    expect(createSportRequestSchemas.body.safeParse({}).success).toBe(false);
     expect(
       createSportRequestSchemas.body.safeParse({ translations: { vi: { name: 'Bóng rổ' } } })
         .success,
-    ).toBe(true);
-    expect(createSportRequestSchemas.body.safeParse({ translations: {} }).success).toBe(false);
-    expect(createSportRequestSchemas.body.safeParse({}).success).toBe(false);
+    ).toBe(false);
   });
 
-  it('accepts an explicit slug per language', () => {
-    const result = createSportRequestSchemas.body.safeParse({
-      translations: {
-        vi: { name: 'Bóng rổ', slug: 'bong-ro' },
-        en: { name: 'Basketball', slug: 'basketball' },
-      },
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it('merges on update and rejects empty updates', () => {
+  it('accepts an explicit slug and rejects a malformed one', () => {
     expect(
-      updateSportRequestSchemas.body.safeParse({ translations: { en: { name: 'Hoops' } } }).success,
+      createSportRequestSchemas.body.safeParse({ name: 'Bóng rổ', slug: 'bong-ro' }).success,
     ).toBe(true);
+    expect(
+      createSportRequestSchemas.body.safeParse({ name: 'Bóng rổ', slug: 'Bóng rổ' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a partial update and rejects empty updates', () => {
+    expect(updateSportRequestSchemas.body.safeParse({ name: 'Hoops' }).success).toBe(true);
     expect(updateSportRequestSchemas.body.safeParse({}).success).toBe(false);
-    expect(updateSportRequestSchemas.body.safeParse({ translations: {} }).success).toBe(false);
   });
 
   it('reads the id parameter as a uuid', () => {
@@ -164,19 +148,19 @@ describe('sport schemas', () => {
 });
 
 describe('color schemas', () => {
-  it('accepts a code, an upper-cased hex and labels', () => {
+  it('accepts a code, an upper-cased hex and a label', () => {
     const result = createColorRequestSchemas.body.safeParse({
       code: 'navy-blue',
       hex: '#1e3a8a',
-      labels: { vi: 'Xanh navy', en: 'Navy' },
+      label: 'Xanh navy',
     });
 
     expect(result.success).toBe(true);
-    expect(result.data).toMatchObject({ code: 'navy-blue', hex: '#1E3A8A' });
+    expect(result.data).toMatchObject({ code: 'navy-blue', hex: '#1E3A8A', label: 'Xanh navy' });
   });
 
   it('rejects an uppercase or malformed code and a malformed hex', () => {
-    const base = { labels: { vi: 'Đen' } };
+    const base = { label: 'Đen' };
 
     expect(createColorRequestSchemas.body.safeParse({ ...base, code: 'Black' }).success).toBe(
       false,
@@ -192,33 +176,29 @@ describe('color schemas', () => {
     ).toBe(false);
   });
 
-  it('allows a missing or null hex and requires the Vietnamese label', () => {
-    expect(
-      createColorRequestSchemas.body.safeParse({ code: 'red', labels: { vi: 'Đỏ' } }).success,
-    ).toBe(true);
-    expect(
-      createColorRequestSchemas.body.safeParse({ code: 'red', hex: null, labels: { vi: 'Đỏ' } })
-        .success,
-    ).toBe(true);
-    expect(
-      createColorRequestSchemas.body.safeParse({ code: 'red', labels: { en: 'Red' } }).success,
-    ).toBe(false);
-  });
-
-  it('on update accepts hex, labels, English removal and (for the service to refuse) a code', () => {
-    expect(updateColorRequestSchemas.body.safeParse({ hex: '#ff0000' }).success).toBe(true);
-    expect(updateColorRequestSchemas.body.safeParse({ hex: null }).success).toBe(true);
-    expect(updateColorRequestSchemas.body.safeParse({ labels: { en: null } }).success).toBe(true);
-    expect(updateColorRequestSchemas.body.safeParse({ labels: { vi: 'Đỏ tươi' } }).success).toBe(
+  it('allows a missing or null hex and requires the label', () => {
+    expect(createColorRequestSchemas.body.safeParse({ code: 'red', label: 'Đỏ' }).success).toBe(
       true,
     );
+    expect(
+      createColorRequestSchemas.body.safeParse({ code: 'red', hex: null, label: 'Đỏ' }).success,
+    ).toBe(true);
+    expect(createColorRequestSchemas.body.safeParse({ code: 'red' }).success).toBe(false);
+    expect(createColorRequestSchemas.body.safeParse({ code: 'red', label: '  ' }).success).toBe(
+      false,
+    );
+  });
+
+  it('on update accepts hex, label and (for the service to refuse) a code', () => {
+    expect(updateColorRequestSchemas.body.safeParse({ hex: '#ff0000' }).success).toBe(true);
+    expect(updateColorRequestSchemas.body.safeParse({ hex: null }).success).toBe(true);
+    expect(updateColorRequestSchemas.body.safeParse({ label: 'Đỏ tươi' }).success).toBe(true);
     expect(updateColorRequestSchemas.body.safeParse({ code: 'black' }).success).toBe(true);
   });
 
-  it('refuses to remove the Vietnamese label and empty updates', () => {
-    expect(updateColorRequestSchemas.body.safeParse({ labels: { vi: null } }).success).toBe(false);
+  it('rejects empty updates and the old labels object', () => {
     expect(updateColorRequestSchemas.body.safeParse({}).success).toBe(false);
-    expect(updateColorRequestSchemas.body.safeParse({ labels: {} }).success).toBe(false);
+    expect(updateColorRequestSchemas.body.safeParse({ labels: { vi: 'Đỏ' } }).success).toBe(false);
   });
 
   it('reads the code parameter and exposes it as `key`', () => {

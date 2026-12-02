@@ -51,7 +51,7 @@ describe('auth endpoints (real database)', () => {
   });
 
   beforeEach(async () => {
-    await testApp.pool.query('TRUNCATE TABLE users');
+    await testApp.pool.query('TRUNCATE TABLE users CASCADE');
   });
 
   afterAll(async () => {
@@ -161,7 +161,7 @@ describe('auth endpoints (real database)', () => {
 
     it('rejects a token whose user was deleted with 401', async () => {
       const registered = await request(testApp.app).post(REGISTER_PATH).send(CREDENTIALS);
-      await testApp.pool.query('TRUNCATE TABLE users');
+      await testApp.pool.query('TRUNCATE TABLE users CASCADE');
 
       const response = await request(testApp.app)
         .get(ME_PATH)

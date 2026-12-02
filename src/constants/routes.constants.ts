@@ -28,6 +28,9 @@ export const ROUTES = Object.freeze({
     BASE: '/admin/products',
     COLLECTION: '/',
     ITEM: '/:id',
+    /** Excel bulk import; mounted before ITEM so `import` is never read as an id. */
+    IMPORT: '/import',
+    IMPORT_TEMPLATE: '/import/template',
   },
   ADMIN_UPLOADS: {
     BASE: '/admin/uploads',
@@ -58,5 +61,25 @@ export const ROUTES = Object.freeze({
   ADMIN_CATALOG: {
     BASE: '/admin/catalog',
     OPTIONS: '/options',
+  },
+  /** Orders of the signed-in customer, addressed by their public code (`FS251110-7KQ2XM`). */
+  ORDERS: {
+    BASE: '/orders',
+    COLLECTION: '/',
+    ITEM: '/:code',
+  },
+  /** Server-side cart of the signed-in customer; lines are addressed by variant sku. */
+  CART: {
+    BASE: '/cart',
+    COLLECTION: '/',
+    ITEMS: '/items',
+    ITEM: '/items/:sku',
+    MERGE: '/merge',
+  },
+  ADMIN_ORDERS: {
+    BASE: '/admin/orders',
+    COLLECTION: '/',
+    ITEM: '/:code',
+    STATUS: '/:code/status',
   },
 } as const);

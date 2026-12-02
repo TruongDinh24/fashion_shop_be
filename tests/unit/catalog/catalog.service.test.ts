@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  LOCALES,
-  PRODUCT_GENDERS,
-  PRODUCT_SORTS,
-} from '../../../src/constants/catalog.constants.js';
+import { PRODUCT_GENDERS, PRODUCT_SORTS } from '../../../src/constants/catalog.constants.js';
 import {
   createCatalogService,
   type CatalogService,
@@ -60,20 +56,21 @@ describe('catalog service', () => {
     service = createCatalogService({ filters: repository });
   });
 
-  it.each(LOCALES)('asks for %s text from the translated lists only', async (locale) => {
-    await service.getFilters(locale);
+  it('asks every list of the repository', async () => {
+    await service.getFilters();
 
-    expect(repository.listCategories).toHaveBeenCalledWith(locale);
-    expect(repository.listSports).toHaveBeenCalledWith(locale);
-    expect(repository.listColors).toHaveBeenCalledWith(locale);
+    expect(repository.listCategories).toHaveBeenCalledWith();
+    expect(repository.listSports).toHaveBeenCalledWith();
+    expect(repository.listColors).toHaveBeenCalledWith();
     expect(repository.listBrands).toHaveBeenCalledWith();
     expect(repository.listSizes).toHaveBeenCalledWith();
+    expect(repository.getPriceRange).toHaveBeenCalledWith();
   });
 
   it('nests sub-categories under their parent, keeping the repository order', async () => {
     repository.listCategories.mockResolvedValueOnce([SHOES, RUNNING, FOOTBALL, APPAREL]);
 
-    const { categories } = await service.getFilters('vi');
+    const { categories } = await service.getFilters();
 
     expect(categories).toEqual([
       {
@@ -91,7 +88,7 @@ describe('catalog service', () => {
   it('keeps top-level order even when children arrive before their parent', async () => {
     repository.listCategories.mockResolvedValueOnce([RUNNING, APPAREL, SHOES]);
 
-    const { categories } = await service.getFilters('vi');
+    const { categories } = await service.getFilters();
 
     expect(categories.map((category) => category.slug)).toEqual([APPAREL.slug, SHOES.slug]);
     expect(categories[1]?.children).toEqual([{ name: RUNNING.name, slug: RUNNING.slug }]);
@@ -100,7 +97,7 @@ describe('catalog service', () => {
   it('lists a sub-category as top-level when its parent is not available', async () => {
     repository.listCategories.mockResolvedValueOnce([RUNNING, APPAREL]);
 
-    const { categories } = await service.getFilters('vi');
+    const { categories } = await service.getFilters();
 
     expect(categories).toEqual([
       { name: RUNNING.name, slug: RUNNING.slug, children: [] },
@@ -109,19 +106,19 @@ describe('catalog service', () => {
   });
 
   it('does not expose internal ids', async () => {
-    const { categories } = await service.getFilters('vi');
+    const { categories } = await service.getFilters();
 
     expect(JSON.stringify(categories)).not.toContain(SHOES.id);
   });
 
   it('orders sizes: numbers, then apparel sizes', async () => {
-    const { sizes } = await service.getFilters('vi');
+    const { sizes } = await service.getFilters();
 
     expect(sizes).toEqual(['41', '42', 'S', 'M']);
   });
 
   it('passes brands, sports, colors and the price range through', async () => {
-    const result = await service.getFilters('vi');
+    const result = await service.getFilters();
 
     expect(result.brands).toEqual(BRANDS);
     expect(result.sports).toEqual(SPORTS);
@@ -132,13 +129,13 @@ describe('catalog service', () => {
   it('keeps a null price range when nothing is for sale', async () => {
     repository.getPriceRange.mockResolvedValueOnce({ min: null, max: null });
 
-    const { price } = await service.getFilters('vi');
+    const { price } = await service.getFilters();
 
     expect(price).toEqual({ min: null, max: null });
   });
 
   it('lists every gender and sort option the products endpoint accepts', async () => {
-    const { genders, sorts } = await service.getFilters('vi');
+    const { genders, sorts } = await service.getFilters();
 
     expect(genders).toEqual(PRODUCT_GENDERS);
     expect(sorts).toEqual(PRODUCT_SORTS);
@@ -147,6 +144,6 @@ describe('catalog service', () => {
   it('propagates a repository failure', async () => {
     repository.listBrands.mockRejectedValueOnce(new Error('db down'));
 
-    await expect(service.getFilters('vi')).rejects.toThrow('db down');
+    await expect(service.getFilters()).rejects.toThrow('db down');
   });
 });

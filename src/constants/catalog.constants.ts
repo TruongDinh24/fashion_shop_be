@@ -16,20 +16,6 @@ export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
 export const DEFAULT_PRODUCT_SORT: ProductSort = 'newest';
 
-/**
- * Languages the catalog is translated into. Add a language here (and a translation
- * row per product/category/sport/color) to support it; no schema change is needed
- * beyond the `locale` enum migration.
- */
-export const LOCALES = Object.freeze(['vi', 'en'] as const);
-export type Locale = (typeof LOCALES)[number];
-
-/**
- * Every product/category/sport has a translation in this locale (the others are
- * optional). It is also what a missing translation falls back to.
- */
-export const DEFAULT_LOCALE: Locale = 'vi';
-
 /** Prices are stored as whole VND (no minor unit). */
 export const DEFAULT_CURRENCY = 'VND';
 export const CURRENCY_CODE_LENGTH = 3;
@@ -57,20 +43,18 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * Full-text search setup. The `simple` configuration does no stemming, which
  * suits Vietnamese; accents are removed by `immutable_unaccent` so that
- * "giay" matches "giày". The same expression is used by the GIN index, which lives on
- * `product_translations` (one searchable document per product per language).
+ * "giay" matches "giày". The same expression is used by the GIN index on `products`.
  */
 export const CATALOG_SEARCH = Object.freeze({
   CONFIG: 'simple',
   UNACCENT_FUNCTION: 'immutable_unaccent',
-  INDEX_NAME: 'product_translations_search_idx',
-  /** Index of the pre-translation schema (migration 0003); dropped by migration 0004. */
-  LEGACY_INDEX_NAME: 'products_search_idx',
+  INDEX_NAME: 'products_search_idx',
+  /** Index of the bilingual schema (migration 0004); dropped by migration 0007. */
+  TRANSLATIONS_INDEX_NAME: 'product_translations_search_idx',
 } as const);
 
 /** Query-string parameter names of GET /products and GET /products/:slug. */
 export const PRODUCT_QUERY_PARAMS = Object.freeze({
-  LANG: 'lang',
   PAGE: 'page',
   LIMIT: 'limit',
   CATEGORY: 'category',

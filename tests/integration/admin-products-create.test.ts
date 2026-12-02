@@ -24,7 +24,6 @@ import {
 } from '../helpers/catalog-fixture-data.js';
 
 const FIXTURE_PRODUCT_COUNT = 6;
-const FIXTURE_TRANSLATION_COUNT = 11;
 
 describe('POST /admin/products (real database)', () => {
   const context = useAdminTestContext();
@@ -46,7 +45,6 @@ describe('POST /admin/products (real database)', () => {
 
   async function expectNothingWritten(): Promise<void> {
     expect(await countRows('products')).toBe(FIXTURE_PRODUCT_COUNT);
-    expect(await countRows('product_translations')).toBe(FIXTURE_TRANSLATION_COUNT);
     const leaked = await context.testApp.pool.query(
       'SELECT 1 FROM product_variants WHERE sku = $1',
       [NEW_PRODUCT.SKU_BLACK],
@@ -54,7 +52,7 @@ describe('POST /admin/products (real database)', () => {
     expect(leaked.rowCount).toBe(0);
   }
 
-  it('creates a product with translations, sports, variants and images in one request', async () => {
+  it('creates a product with sports, variants and images in one request', async () => {
     const response = await post(validCreatePayload());
 
     expect(response.status).toBe(HTTP_STATUS.CREATED);
@@ -65,11 +63,11 @@ describe('POST /admin/products (real database)', () => {
       currency: 'VND',
       basePrice: NEW_PRODUCT.BASE_PRICE,
       brand: { slug: BRAND_SLUGS.AEROFLEX },
-      translations: {
-        vi: { name: NEW_PRODUCT.VI_NAME, slug: NEW_PRODUCT.VI_SLUG },
-        en: { name: NEW_PRODUCT.EN_NAME, slug: NEW_PRODUCT.EN_SLUG },
-      },
+      name: NEW_PRODUCT.NAME,
+      slug: NEW_PRODUCT.SLUG,
+      description: NEW_PRODUCT.DESCRIPTION,
     });
+    expect(product).not.toHaveProperty('translations');
     expect(product.sports.map((sport) => sport.slug).sort()).toEqual(
       [SPORT_SLUGS.FOOTBALL, SPORT_SLUGS.RUNNING].sort(),
     );
@@ -110,33 +108,25 @@ describe('POST /admin/products (real database)', () => {
   });
 
   it('creates a minimal product (default draft, no variants, no images)', async () => {
-    const response = await post(
-      validCreatePayload({
-        translations: { vi: { name: 'Tất chạy bộ' } },
-        sports: [],
-        variants: [],
-        images: [],
-      }),
-    );
+    const { description: _description, ...withoutDescription } = validCreatePayload({
+      name: 'Tất chạy bộ',
+      sports: [],
+      variants: [],
+      images: [],
+    });
+    const response = await post(withoutDescription);
 
     expect(response.status).toBe(HTTP_STATUS.CREATED);
     const { product } = (response.body as AdminDetailBody).data;
-    expect(product.translations).toMatchObject({
-      vi: { slug: 'tat-chay-bo', description: '' },
-      en: null,
-    });
+    expect(product).toMatchObject({ slug: 'tat-chay-bo', description: '' });
     expect(product.variants).toEqual([]);
     expect(product.images).toEqual([]);
   });
 
   it('keeps an explicit slug as given', async () => {
-    const response = await post(
-      validCreatePayload({ translations: { vi: { name: 'Tên bất kỳ', slug: 'slug-tu-chon' } } }),
-    );
+    const response = await post(validCreatePayload({ name: 'Tên bất kỳ', slug: 'slug-tu-chon' }));
 
-    expect((response.body as AdminDetailBody).data.product.translations.vi.slug).toBe(
-      'slug-tu-chon',
-    );
+    expect((response.body as AdminDetailBody).data.product.slug).toBe('slug-tu-chon');
   });
 
   it('suffixes an auto-generated slug that is already taken (-2, -3)', async () => {
@@ -144,14 +134,10 @@ describe('POST /admin/products (real database)', () => {
     const second = await post(validCreatePayload({ variants: [], images: [] }));
     const third = await post(validCreatePayload({ variants: [], images: [] }));
 
-    const viSlugs = [first, second, third].map(
-      (response) => (response.body as AdminDetailBody).data.product.translations.vi.slug,
+    const slugs = [first, second, third].map(
+      (response) => (response.body as AdminDetailBody).data.product.slug,
     );
-    expect(viSlugs).toEqual([
-      NEW_PRODUCT.VI_SLUG,
-      `${NEW_PRODUCT.VI_SLUG}-2`,
-      `${NEW_PRODUCT.VI_SLUG}-3`,
-    ]);
+    expect(slugs).toEqual([NEW_PRODUCT.SLUG, `${NEW_PRODUCT.SLUG}-2`, `${NEW_PRODUCT.SLUG}-3`]);
   });
 
   describe('visibility', () => {
@@ -161,10 +147,10 @@ describe('POST /admin/products (real database)', () => {
 
       const list = await request(context.testApp.app).get(PUBLIC_PRODUCTS_PATH);
       const detail = await request(context.testApp.app).get(
-        `${PUBLIC_PRODUCTS_PATH}/${NEW_PRODUCT.VI_SLUG}`,
+        `${PUBLIC_PRODUCTS_PATH}/${NEW_PRODUCT.SLUG}`,
       );
 
-      expect(JSON.stringify(list.body)).not.toContain(NEW_PRODUCT.VI_SLUG);
+      expect(JSON.stringify(list.body)).not.toContain(NEW_PRODUCT.SLUG);
       expect(detail.status).toBe(HTTP_STATUS.NOT_FOUND);
     });
 
@@ -172,24 +158,22 @@ describe('POST /admin/products (real database)', () => {
       await post(validCreatePayload({ status: 'active' }));
 
       const detail = await request(context.testApp.app).get(
-        `${PUBLIC_PRODUCTS_PATH}/${NEW_PRODUCT.VI_SLUG}`,
+        `${PUBLIC_PRODUCTS_PATH}/${NEW_PRODUCT.SLUG}`,
       );
 
       expect(detail.status).toBe(HTTP_STATUS.OK);
       const body = detail.body as {
         data: { product: { name: string; variants: readonly object[] } };
       };
-      expect(body.data.product.name).toBe(NEW_PRODUCT.VI_NAME);
+      expect(body.data.product.name).toBe(NEW_PRODUCT.NAME);
       expect(body.data.product.variants).toHaveLength(2);
     });
   });
 
   describe('conflicts (409)', () => {
-    it('rejects an explicit slug that another product already uses in that language', async () => {
+    it('rejects an explicit slug that another product already uses', async () => {
       const response = await post(
-        validCreatePayload({
-          translations: { vi: { name: 'Áo khác', slug: PRODUCT_SLUGS.GYM_TEE } },
-        }),
+        validCreatePayload({ name: 'Áo khác', slug: PRODUCT_SLUGS.GYM_TEE }),
       );
 
       expect(response.status).toBe(HTTP_STATUS.CONFLICT);
@@ -256,9 +240,10 @@ describe('POST /admin/products (real database)', () => {
       ['an empty body', {}],
       ['a client-sent id', { ...validCreatePayload(), id: '11111111-1111-4111-8111-111111111111' }],
       ['a client-sent createdAt', { ...validCreatePayload(), createdAt: '2026-01-01T00:00:00Z' }],
+      ['a missing name', { ...validCreatePayload(), name: undefined }],
       [
-        'a missing Vietnamese translation',
-        { ...validCreatePayload(), translations: { en: { name: 'Only English' } } },
+        'the old translations object',
+        { ...validCreatePayload(), translations: { vi: { name: 'Giày' } } },
       ],
       ['a negative price', { ...validCreatePayload(), basePrice: -1 }],
       [

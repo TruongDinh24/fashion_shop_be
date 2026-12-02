@@ -1,4 +1,4 @@
-import { PAGINATION, type Locale } from '../../constants/catalog.constants.js';
+import { PAGINATION } from '../../constants/catalog.constants.js';
 import { ERROR_CODES } from '../../constants/error-codes.constants.js';
 import { ERROR_MESSAGES } from '../../constants/error-messages.constants.js';
 import { NotFoundError } from '../../lib/errors/http-errors.js';
@@ -11,7 +11,7 @@ import type {
 
 export interface ProductsService {
   list(query: ListProductsQuery): Promise<ProductListResult>;
-  getBySlug(slug: string, locale: Locale): Promise<ProductDetail>;
+  getBySlug(slug: string): Promise<ProductDetail>;
 }
 
 export interface ProductsServiceDependencies {
@@ -34,8 +34,8 @@ export function createProductsService(deps: ProductsServiceDependencies): Produc
       });
     },
 
-    async getBySlug(slug, locale) {
-      const product = await products.findBySlug(slug, locale);
+    async getBySlug(slug) {
+      const product = await products.findBySlug(slug);
       if (product === undefined) {
         throw new NotFoundError({
           code: ERROR_CODES.PRODUCT_NOT_FOUND,

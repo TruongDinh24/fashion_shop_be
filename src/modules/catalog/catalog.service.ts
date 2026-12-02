@@ -1,4 +1,4 @@
-import { PRODUCT_GENDERS, PRODUCT_SORTS, type Locale } from '../../constants/catalog.constants.js';
+import { PRODUCT_GENDERS, PRODUCT_SORTS } from '../../constants/catalog.constants.js';
 import { sortSizes } from './catalog-sizes.js';
 import type {
   CatalogFilters,
@@ -9,7 +9,7 @@ import type {
 } from './catalog.types.js';
 
 export interface CatalogService {
-  getFilters(locale: Locale): Promise<CatalogFilters>;
+  getFilters(): Promise<CatalogFilters>;
 }
 
 export interface CatalogServiceDependencies {
@@ -53,12 +53,12 @@ export function createCatalogService(deps: CatalogServiceDependencies): CatalogS
   const { filters } = deps;
 
   const service: CatalogService = {
-    async getFilters(locale) {
+    async getFilters() {
       const [categories, brands, sports, colors, sizes, price] = await Promise.all([
-        filters.listCategories(locale),
+        filters.listCategories(),
         filters.listBrands(),
-        filters.listSports(locale),
-        filters.listColors(locale),
+        filters.listSports(),
+        filters.listColors(),
         filters.listSizes(),
         filters.getPriceRange(),
       ]);

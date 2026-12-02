@@ -19,25 +19,22 @@ const hexSchema = z
 
 const labelSchema = z.string().trim().min(1).max(ADMIN_CATALOG_LIMITS.COLOR_LABEL_MAX);
 
-/** POST /admin/colors body. Vietnamese label required, English optional. */
+/** POST /admin/colors body. */
 export const createColorBodySchema = z.strictObject({
   code: codeSchema,
   hex: hexSchema.nullable().optional(),
-  labels: z.strictObject({ vi: labelSchema, en: labelSchema.optional() }),
+  label: labelSchema,
 });
 
 /**
  * PATCH /admin/colors/:code body. `code` is accepted only so the service can refuse a change with
- * a clear 422 (repeating the current code is harmless). `labels.en: null` removes the English label.
+ * a clear 422 (repeating the current code is harmless).
  */
 export const updateColorBodySchema = z
   .strictObject({
     code: codeSchema.optional(),
     hex: hexSchema.nullable().optional(),
-    labels: z
-      .strictObject({ vi: labelSchema.optional(), en: labelSchema.nullable().optional() })
-      .refine(hasAnyValue, { message: ADMIN_CATALOG_MESSAGES.EMPTY_TRANSLATION_UPDATE })
-      .optional(),
+    label: labelSchema.optional(),
   })
   .refine(hasAnyValue, { message: ADMIN_CATALOG_MESSAGES.EMPTY_UPDATE });
 

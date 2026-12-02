@@ -4,7 +4,16 @@ import type { AppConfig } from '../config/env.js';
 import { ROUTES } from '../constants/routes.constants.js';
 import { createDatabase } from '../db/client.js';
 import type { AppLogger } from '../lib/logger.js';
-import { mountAdminCatalog } from '../modules/admin-catalog/admin-catalog.module.js';
+import {
+  createAdminCatalogOptions,
+  mountAdminCatalog,
+} from '../modules/admin-catalog/admin-catalog.module.js';
+import { createProductImportRepository } from '../modules/admin-product-import/admin-product-import.repository.js';
+import { createProductImportRouter } from '../modules/admin-product-import/admin-product-import.routes.js';
+import { createProductImportService } from '../modules/admin-product-import/admin-product-import.service.js';
+import { createAdminOrdersRepository } from '../modules/admin-orders/admin-orders.repository.js';
+import { createAdminOrdersRouter } from '../modules/admin-orders/admin-orders.routes.js';
+import { createAdminOrdersService } from '../modules/admin-orders/admin-orders.service.js';
 import { createAdminUploadsRouter } from '../modules/admin-uploads/admin-uploads.routes.js';
 import { createAdminUploadsService } from '../modules/admin-uploads/admin-uploads.service.js';
 import { createStorageFromConfig } from '../modules/admin-uploads/storage.factory.js';
@@ -20,6 +29,12 @@ import { createCatalogFiltersRepository } from '../modules/catalog/catalog.repos
 import { createCatalogRouter } from '../modules/catalog/catalog.routes.js';
 import { createCatalogService } from '../modules/catalog/catalog.service.js';
 import { createHealthRouter } from '../modules/health/health.routes.js';
+import { createCartRepository } from '../modules/cart/cart.repository.js';
+import { createCartRouter } from '../modules/cart/cart.routes.js';
+import { createCartService } from '../modules/cart/cart.service.js';
+import { createOrdersRepository } from '../modules/orders/orders.repository.js';
+import { createOrdersRouter } from '../modules/orders/orders.routes.js';
+import { createOrdersService } from '../modules/orders/orders.service.js';
 import { createProductsRepository } from '../modules/products/products.repository.js';
 import { createProductsRouter } from '../modules/products/products.routes.js';
 import { createProductsService } from '../modules/products/products.service.js';
@@ -60,6 +75,21 @@ export function createApiRouter(deps: ApiRouterDependencies): Router {
     products: createAdminProductsRepository(db),
   });
 
+  const productImportService = createProductImportService({
+    repository: createProductImportRepository(db),
+    options: createAdminCatalogOptions(db),
+  });
+
+  // Before the admin products router: `/import` must not be read as an `:id`.
+  router.use(
+    ROUTES.ADMIN_PRODUCTS.BASE,
+    createProductImportRouter({
+      service: productImportService,
+      tokens,
+      users,
+      rateLimit: deps.config.productImport.rateLimit,
+    }),
+  );
   router.use(
     ROUTES.ADMIN_PRODUCTS.BASE,
     createAdminProductsRouter({ service: adminProductsService, tokens, users }),
@@ -76,6 +106,21 @@ export function createApiRouter(deps: ApiRouterDependencies): Router {
   );
 
   mountAdminCatalog(router, { db, tokens, users });
+
+  const ordersService = createOrdersService({ orders: createOrdersRepository({ db }) });
+
+  router.use(ROUTES.ORDERS.BASE, createOrdersRouter({ service: ordersService, tokens }));
+
+  const cartService = createCartService({ cart: createCartRepository({ db }) });
+  router.use(ROUTES.CART.BASE, createCartRouter({ service: cartService, tokens }));
+  const adminOrdersService = createAdminOrdersService({
+    orders: createAdminOrdersRepository(db),
+  });
+
+  router.use(
+    ROUTES.ADMIN_ORDERS.BASE,
+    createAdminOrdersRouter({ service: adminOrdersService, tokens, users }),
+  );
 
   const catalogService = createCatalogService({ filters: createCatalogFiltersRepository(db) });
 

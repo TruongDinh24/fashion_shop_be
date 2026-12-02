@@ -19,8 +19,8 @@ export function createProductsController(service: ProductsService): ProductsCont
   };
 
   const getBySlug: RequestHandler = async (req, res) => {
-    const { params, query } = getValidated(res, getProductRequestSchemas);
-    const product = await service.getBySlug(params.slug, query.locale);
+    const { params } = getValidated(res, getProductRequestSchemas);
+    const product = await service.getBySlug(params.slug);
     res.status(HTTP_STATUS.OK).json(buildSuccessEnvelope({ product }, req.requestId));
   };
 

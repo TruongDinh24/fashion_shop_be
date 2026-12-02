@@ -34,6 +34,9 @@ export const ENV_DEFAULTS = Object.freeze({
   JWT_EXPIRES_IN: '1h',
   AUTH_RATE_LIMIT_WINDOW_MS: 15 * 60 * 1000,
   AUTH_RATE_LIMIT_MAX: 20,
+  /** Excel product imports per client and window (each one can write hundreds of rows). */
+  IMPORT_RATE_LIMIT_WINDOW_MS: 15 * 60 * 1000,
+  IMPORT_RATE_LIMIT_MAX: 30,
 } as const);
 
 /** Network port bounds. */

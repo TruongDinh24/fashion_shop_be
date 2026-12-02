@@ -1,15 +1,23 @@
 import { z } from 'zod';
+import { ADMIN_CATALOG_MESSAGES } from '../../constants/admin-catalog.constants.js';
 import {
+  hasAnyValue,
   idParamsSchema,
-  translationsPatchSchema,
-  translationsSchema,
+  isSlugDerivable,
+  nameSchema,
+  SLUG_DERIVABLE,
+  slugSchema,
 } from './admin-catalog.schemas.js';
 
-/** POST /admin/sports body: only translated text (name and slug per language). */
-export const createSportBodySchema = z.strictObject({ translations: translationsSchema });
+/** POST /admin/sports body. The slug is derived from the name when omitted. */
+export const createSportBodySchema = z
+  .strictObject({ name: nameSchema, slug: slugSchema.optional() })
+  .refine(isSlugDerivable, SLUG_DERIVABLE);
 
-/** PATCH /admin/sports/:id body. */
-export const updateSportBodySchema = z.strictObject({ translations: translationsPatchSchema });
+/** PATCH /admin/sports/:id body. Renaming keeps the slug (public URLs stay stable). */
+export const updateSportBodySchema = z
+  .strictObject({ name: nameSchema.optional(), slug: slugSchema.optional() })
+  .refine(hasAnyValue, { message: ADMIN_CATALOG_MESSAGES.EMPTY_UPDATE });
 
 export const sportRequestSchemas = { params: idParamsSchema } as const;
 export const createSportRequestSchemas = { body: createSportBodySchema } as const;

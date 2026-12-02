@@ -1,5 +1,5 @@
 /** Constants of the admin product management API (create / read / update / archive). */
-import type { Locale, ProductStatus } from './catalog.constants.js';
+import type { ProductStatus } from './catalog.constants.js';
 
 export const ADMIN_PRODUCT_LIMITS = Object.freeze({
   NAME_MAX: 200,
@@ -23,7 +23,6 @@ export const DEFAULT_ADMIN_PRODUCT_SORT: AdminProductSort = 'newest';
 
 /** Query-string parameter names of GET /admin/products. */
 export const ADMIN_PRODUCT_QUERY_PARAMS = Object.freeze({
-  LANG: 'lang',
   PAGE: 'page',
   LIMIT: 'limit',
   STATUS: 'status',
@@ -46,12 +45,6 @@ export const ADMIN_HASH_SCRIPT = Object.freeze({
   PASSWORD_LENGTH: 'The password must be between 8 and 128 characters long.',
   FAILED: 'Could not hash the password.',
 } as const);
-
-/** The optional second language shown next to the default one in the admin editing view. */
-export const SECONDARY_LOCALE: Locale = 'en';
-
-/** Text used when a left-joined name is missing (a category without a default translation). */
-export const NO_TEXT = '';
 
 /** Soft delete: DELETE /admin/products/:id moves a product to this status. */
 export const ARCHIVED_PRODUCT_STATUS: ProductStatus = 'archived';
@@ -85,13 +78,14 @@ export const LIKE_ESCAPE = Object.freeze({
 
 /** Unique constraints translated into specific 409 responses. */
 export const UNIQUE_CONSTRAINTS = Object.freeze({
-  PRODUCT_SLUG: 'product_translations_locale_slug_unique',
+  PRODUCT_SLUG: 'products_slug_unique',
   VARIANT_SKU: 'product_variants_sku_unique',
   VARIANT_COMBINATION: 'product_variants_product_size_color_unique',
 } as const);
 
 /** Body fields that reference other catalog entities (used in 422 error details). */
 export const REFERENCE_FIELDS = Object.freeze({
+  SLUG: 'slug',
   BRAND: 'brand',
   CATEGORY: 'category',
   SPORTS: 'sports',
@@ -99,11 +93,9 @@ export const REFERENCE_FIELDS = Object.freeze({
   IMAGES: 'images',
   VARIANT_COLOR: 'color',
   IMAGE_VARIANT: 'variantSku',
-  TRANSLATIONS: 'translations',
 } as const);
 
 export const REFERENCE_ERROR_CODE = 'reference_not_found';
-export const MISSING_TRANSLATION_NAME_CODE = 'name_required';
 export const DUPLICATE_ITEM_CODE = 'duplicate_item';
 export const EMPTY_SLUG_CODE = 'slug_not_derivable';
 
@@ -113,15 +105,13 @@ export const ADMIN_PRODUCT_MESSAGES = Object.freeze({
   UNKNOWN_SPORT: 'Unknown sport slug',
   UNKNOWN_COLOR: 'Unknown color code',
   UNKNOWN_IMAGE_VARIANT: 'Image refers to a variant sku that the product does not have',
-  NAME_REQUIRED_FOR_NEW_TRANSLATION: 'A new translation needs a name',
   DUPLICATE_SKU: 'Duplicate sku in the request',
   DUPLICATE_VARIANT_COMBINATION: 'Duplicate size and color combination in the request',
   DUPLICATE_SPORT: 'Duplicate sport in the request',
   SLUG_NOT_DERIVABLE: 'A slug cannot be derived from this name; provide one explicitly',
   EMPTY_UPDATE: 'Provide at least one field to update',
-  EMPTY_TRANSLATION_UPDATE: 'Provide at least one translation field to update',
   REFERENCE_NOT_FOUND: 'A referenced catalog entity does not exist',
-  PRODUCT_SLUG_TAKEN: 'This slug is already used by another product in that language',
+  PRODUCT_SLUG_TAKEN: 'This slug is already used by another product',
   SKU_ALREADY_EXISTS: 'This sku is already used by another variant',
   VARIANT_COMBINATION_TAKEN: 'This product already has a variant with that size and color',
 } as const);

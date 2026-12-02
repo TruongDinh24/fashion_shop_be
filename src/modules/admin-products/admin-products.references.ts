@@ -1,11 +1,10 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import {
   ADMIN_PRODUCT_MESSAGES,
   REFERENCE_ERROR_CODE,
   REFERENCE_FIELDS,
 } from '../../constants/admin-products.constants.js';
-import { DEFAULT_LOCALE } from '../../constants/catalog.constants.js';
-import { brands, categoryTranslations, colors, sportTranslations } from '../../db/schema/index.js';
+import { brands, categories, colors, sports } from '../../db/schema/index.js';
 import { ISSUE_PATH_SEPARATOR } from '../../constants/app.constants.js';
 import { UnprocessableEntityError } from '../../lib/errors/http-errors.js';
 import type { ErrorDetail } from '../../types/api-response.types.js';
@@ -14,11 +13,9 @@ import type { Queryable } from './admin-products.types.js';
 
 /** Entities named in a request, by the identifiers a client uses. */
 export interface ReferenceRequest {
-  /** Brand slug (language-neutral). */
   readonly brand?: string | undefined;
-  /** Category slug in the default language. */
   readonly category?: string | undefined;
-  /** Sport slugs in the default language. */
+  /** Sport slugs. */
   readonly sports?: readonly string[] | undefined;
   /** Variants whose color codes must exist. */
   readonly variants?: readonly Pick<VariantInput, 'color'>[] | undefined;
@@ -61,11 +58,9 @@ async function findCategoryId(
     return undefined;
   }
   const [row] = await db
-    .select({ id: categoryTranslations.categoryId })
-    .from(categoryTranslations)
-    .where(
-      and(eq(categoryTranslations.locale, DEFAULT_LOCALE), eq(categoryTranslations.slug, slug)),
-    )
+    .select({ id: categories.id })
+    .from(categories)
+    .where(eq(categories.slug, slug))
     .limit(1);
   return row?.id;
 }
@@ -78,11 +73,9 @@ async function findSportIds(
     return new Map();
   }
   const rows = await db
-    .select({ id: sportTranslations.sportId, slug: sportTranslations.slug })
-    .from(sportTranslations)
-    .where(
-      and(eq(sportTranslations.locale, DEFAULT_LOCALE), inArray(sportTranslations.slug, slugs)),
-    );
+    .select({ id: sports.id, slug: sports.slug })
+    .from(sports)
+    .where(inArray(sports.slug, slugs));
   return new Map(rows.map((row) => [row.slug, row.id]));
 }
 

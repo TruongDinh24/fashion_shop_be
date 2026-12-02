@@ -1,30 +1,17 @@
-import { and, asc, count, desc, eq, exists, or, sql, type SQL } from 'drizzle-orm';
-import {
-  LIKE_ESCAPE,
-  NO_TEXT,
-  SECONDARY_LOCALE,
-  type AdminProductSort,
-} from '../../constants/admin-products.constants.js';
-import { CATALOG_SEARCH, DEFAULT_LOCALE } from '../../constants/catalog.constants.js';
+import { and, asc, count, desc, eq, or, sql, type SQL } from 'drizzle-orm';
+import { LIKE_ESCAPE, type AdminProductSort } from '../../constants/admin-products.constants.js';
+import { CATALOG_SEARCH } from '../../constants/catalog.constants.js';
 import type { Database } from '../../db/client.js';
 import {
   brands,
+  categories,
   productImages,
   productSports,
-  productTranslations,
   productVariants,
   products,
-  sportTranslations,
+  sports,
 } from '../../db/schema/index.js';
 import { inBrand, inCategory } from '../products/products.filters.js';
-import {
-  categoryDefault,
-  categorySelected,
-  joinOn,
-  localized,
-  productDefault,
-  productSelected,
-} from '../products/products.localization.js';
 import { thumbnailUrl } from '../products/products.repository.js';
 import type {
   AdminImageView,
@@ -32,7 +19,6 @@ import type {
   AdminProductListItem,
   AdminProductListParams,
   AdminProductsRepository,
-  AdminProductTranslation,
   AdminVariantView,
 } from './admin-products.types.js';
 
@@ -40,32 +26,23 @@ export type AdminProductsReader = Pick<AdminProductsRepository, 'list' | 'findBy
 
 const UNACCENT = sql.raw(CATALOG_SEARCH.UNACCENT_FUNCTION);
 
-const MISSING_TRANSLATION: AdminProductTranslation = Object.freeze({
-  name: NO_TEXT,
-  slug: NO_TEXT,
-  description: NO_TEXT,
-});
-
 const ORDER_BY: Readonly<Record<AdminProductSort, readonly SQL[]>> = Object.freeze({
   newest: [desc(products.createdAt), desc(products.id)],
   oldest: [asc(products.createdAt), asc(products.id)],
   updated: [desc(products.updatedAt), desc(products.id)],
-  name: [asc(localized.productName), asc(products.id)],
+  name: [asc(products.name), asc(products.id)],
 });
-
-const categoryName = sql<string>`coalesce(${categorySelected.name}, ${categoryDefault.name}, ${NO_TEXT})`;
-const categorySlug = sql<string>`coalesce(${categorySelected.slug}, ${categoryDefault.slug}, ${NO_TEXT})`;
 
 const listColumns = {
   id: products.id,
   status: products.status,
   gender: products.gender,
-  name: localized.productName,
-  slug: localized.productSlug,
+  name: products.name,
+  slug: products.slug,
   brandName: brands.name,
   brandSlug: brands.slug,
-  categoryName,
-  categorySlug,
+  categoryName: categories.name,
+  categorySlug: categories.slug,
   basePrice: products.basePrice,
   thumbnailUrl,
   createdAt: products.createdAt,
@@ -73,25 +50,15 @@ const listColumns = {
 };
 
 /**
- * Substring match on any language's name (accent- and case-insensitive: "giay" finds
- * "Giày") or on a slug. `%` and `_` in the text are matched literally.
+ * Substring match on the name (accent- and case-insensitive: "giay" finds "Giày") or on the
+ * slug. `%` and `_` in the text are matched literally.
  */
-function matchesText(db: Database, search: string): SQL {
+function matchesText(search: string): SQL | undefined {
   const escaped = search.replace(LIKE_ESCAPE.SPECIAL_CHARACTERS, LIKE_ESCAPE.REPLACEMENT);
   const pattern = `${LIKE_ESCAPE.WILDCARD}${escaped}${LIKE_ESCAPE.WILDCARD}`;
-  return exists(
-    db
-      .select({ one: sql`1` })
-      .from(productTranslations)
-      .where(
-        and(
-          eq(productTranslations.productId, products.id),
-          or(
-            sql`lower(${UNACCENT}(${productTranslations.name})) like lower(${UNACCENT}(${pattern}))`,
-            sql`${productTranslations.slug} like lower(${pattern})`,
-          ),
-        ),
-      ),
+  return or(
+    sql`lower(${UNACCENT}(${products.name})) like lower(${UNACCENT}(${pattern}))`,
+    sql`${products.slug} like lower(${pattern})`,
   );
 }
 
@@ -99,8 +66,8 @@ function buildConditions(db: Database, params: AdminProductListParams): SQL | un
   return and(
     params.status === undefined ? undefined : eq(products.status, params.status),
     params.brand === undefined ? undefined : inBrand(db, params.brand),
-    params.category === undefined ? undefined : inCategory(db, params.category, params.locale),
-    params.search === undefined ? undefined : matchesText(db, params.search),
+    params.category === undefined ? undefined : inCategory(db, params.category),
+    params.search === undefined ? undefined : matchesText(params.search),
   );
 }
 
@@ -139,29 +106,20 @@ function toListItem(row: ListRow): AdminProductListItem {
 export function createAdminProductsReader(db: Database): AdminProductsReader {
   const reader: AdminProductsReader = {
     async list(params) {
-      const { locale } = params;
       const conditions = buildConditions(db, params);
 
-      // Page and total in parallel. Unlike the public list, a product whose category has no
-      // translation still shows up (LEFT JOINs), so an admin can find and repair it.
+      // Page and total in parallel.
       const [rows, [totals]] = await Promise.all([
         db
           .select(listColumns)
           .from(products)
           .innerJoin(brands, eq(brands.id, products.brandId))
-          .innerJoin(productDefault, joinOn.productDefault())
-          .leftJoin(productSelected, joinOn.productSelected(locale))
-          .leftJoin(categoryDefault, joinOn.categoryDefault())
-          .leftJoin(categorySelected, joinOn.categorySelected(locale))
+          .innerJoin(categories, eq(categories.id, products.categoryId))
           .where(conditions)
           .orderBy(...ORDER_BY[params.sort])
           .limit(params.limit)
           .offset(params.offset),
-        db
-          .select({ total: count() })
-          .from(products)
-          .innerJoin(productDefault, joinOn.productDefault())
-          .where(conditions),
+        db.select({ total: count() }).from(products).where(conditions),
       ]);
 
       return { items: rows.map((row) => toListItem(row)), total: totals?.total ?? 0 };
@@ -173,26 +131,28 @@ export function createAdminProductsReader(db: Database): AdminProductsReader {
           id: products.id,
           status: products.status,
           gender: products.gender,
+          name: products.name,
+          slug: products.slug,
+          description: products.description,
           currency: products.currency,
           basePrice: products.basePrice,
           createdAt: products.createdAt,
           updatedAt: products.updatedAt,
           brandName: brands.name,
           brandSlug: brands.slug,
-          categoryName: categoryDefault.name,
-          categorySlug: categoryDefault.slug,
+          categoryName: categories.name,
+          categorySlug: categories.slug,
         })
         .from(products)
         .innerJoin(brands, eq(brands.id, products.brandId))
-        .leftJoin(categoryDefault, joinOn.categoryDefault())
+        .innerJoin(categories, eq(categories.id, products.categoryId))
         .where(eq(products.id, id))
         .limit(1);
       if (row === undefined) {
         return undefined;
       }
 
-      const [translationRows, variantRows, imageRows, sportRows] = await Promise.all([
-        db.select().from(productTranslations).where(eq(productTranslations.productId, id)),
+      const [variantRows, imageRows, sportRows] = await Promise.all([
         db
           .select()
           .from(productVariants)
@@ -216,29 +176,13 @@ export function createAdminProductsReader(db: Database): AdminProductsReader {
           .where(eq(productImages.productId, id))
           .orderBy(asc(productImages.position), asc(productImages.id)),
         db
-          .select({ name: sportTranslations.name, slug: sportTranslations.slug })
+          .select({ name: sports.name, slug: sports.slug })
           .from(productSports)
-          .innerJoin(
-            sportTranslations,
-            and(
-              eq(sportTranslations.sportId, productSports.sportId),
-              eq(sportTranslations.locale, DEFAULT_LOCALE),
-            ),
-          )
+          .innerJoin(sports, eq(sports.id, productSports.sportId))
           .where(eq(productSports.productId, id))
-          .orderBy(asc(sportTranslations.name)),
+          .orderBy(asc(sports.name)),
       ]);
 
-      const translations = new Map(
-        translationRows.map((translation): [string, AdminProductTranslation] => [
-          translation.locale,
-          Object.freeze({
-            name: translation.name,
-            slug: translation.slug,
-            description: translation.description,
-          }),
-        ]),
-      );
       const variants = variantRows.map((variant): AdminVariantView =>
         Object.freeze({
           id: variant.id,
@@ -256,19 +200,13 @@ export function createAdminProductsReader(db: Database): AdminProductsReader {
         id: row.id,
         status: row.status,
         gender: row.gender,
+        name: row.name,
+        slug: row.slug,
+        description: row.description,
         currency: row.currency,
         basePrice: row.basePrice,
         brand: Object.freeze({ name: row.brandName, slug: row.brandSlug }),
-        category: Object.freeze({
-          name: row.categoryName ?? NO_TEXT,
-          slug: row.categorySlug ?? NO_TEXT,
-        }),
-        // A product without a default-language text (broken data) is still returned, with
-        // empty text, so that an admin can open it and PATCH the missing translation in.
-        translations: Object.freeze({
-          vi: translations.get(DEFAULT_LOCALE) ?? MISSING_TRANSLATION,
-          en: translations.get(SECONDARY_LOCALE) ?? null,
-        }),
+        category: Object.freeze({ name: row.categoryName, slug: row.categorySlug }),
         sports: sportRows,
         variants,
         images,

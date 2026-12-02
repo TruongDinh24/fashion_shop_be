@@ -36,6 +36,34 @@
       "when": 1794141560553,
       "tag": "0004_catalog_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794227762134,
+      "tag": "0005_catalog_unique_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794276810226,
+      "tag": "0006_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794316256577,
+      "tag": "0007_single_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794582352867,
+      "tag": "0008_cart_items",
+      "breakpoints": true
     }
   ]
 }

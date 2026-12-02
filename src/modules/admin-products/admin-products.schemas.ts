@@ -9,6 +9,7 @@ import {
   DUPLICATE_ITEM_CODE,
   EMPTY_SLUG_CODE,
   IMAGE_REFERENCE_PATTERN,
+  REFERENCE_FIELDS,
 } from '../../constants/admin-products.constants.js';
 import {
   CATALOG_LIMITS,
@@ -19,7 +20,6 @@ import {
   SLUG_PATTERN,
 } from '../../constants/catalog.constants.js';
 import { slugify } from '../../lib/slug.js';
-import { langSchema } from '../products/products.schemas.js';
 
 const slugSchema = z.string().max(CATALOG_LIMITS.SLUG_MAX).regex(SLUG_PATTERN);
 const nameSchema = z.string().trim().min(1).max(ADMIN_PRODUCT_LIMITS.NAME_MAX);
@@ -35,32 +35,6 @@ function hasAnyValue(value: object): boolean {
     (entry) => entry !== undefined,
   );
 }
-
-/* ------------------------------------------------------------------ translations */
-
-/**
- * Text of one language. Without an explicit slug one is derived from the name, so the name
- * must contain at least one letter or digit. Language keys mirror `LOCALES`.
- */
-const translationSchema = z
-  .strictObject({
-    name: nameSchema,
-    slug: slugSchema.optional(),
-    description: descriptionSchema.default(''),
-  })
-  .refine((translation) => translation.slug !== undefined || slugify(translation.name) !== '', {
-    message: ADMIN_PRODUCT_MESSAGES.SLUG_NOT_DERIVABLE,
-    path: ['slug'],
-    params: { code: EMPTY_SLUG_CODE },
-  });
-
-const translationPatchSchema = z
-  .strictObject({
-    name: nameSchema.optional(),
-    slug: slugSchema.optional(),
-    description: descriptionSchema.optional(),
-  })
-  .refine(hasAnyValue, { message: ADMIN_PRODUCT_MESSAGES.EMPTY_TRANSLATION_UPDATE });
 
 /* ------------------------------------------------------------------- collections */
 
@@ -131,45 +105,47 @@ const imagesSchema = z.array(imageSchema).max(ADMIN_PRODUCT_LIMITS.MAX_IMAGES);
 /* ------------------------------------------------------------------------ bodies */
 
 /**
- * POST /admin/products body. Brand, category and sports are referenced by their
- * default-language (Vietnamese) slug, colors by code. Anything the server owns
- * (id, timestamps) is rejected by the strict object.
+ * POST /admin/products body. Brand, category and sports are referenced by slug, colors by
+ * code. Without an explicit slug one is derived from the name, so the name must contain at
+ * least one letter or digit. Anything the server owns (id, timestamps) is rejected by the
+ * strict object.
  */
-export const createProductBodySchema = z.strictObject({
-  gender: z.enum(PRODUCT_GENDERS),
-  status: z.enum(PRODUCT_STATUSES).default(DEFAULT_PRODUCT_STATUS),
-  /** Whole VND. */
-  basePrice: wholeNumberSchema,
-  brand: slugSchema,
-  category: slugSchema,
-  translations: z.strictObject({
-    vi: translationSchema,
-    en: translationSchema.optional(),
-  }),
-  sports: sportsSchema.default([]),
-  variants: variantsSchema.default([]),
-  images: imagesSchema.default([]),
-});
+export const createProductBodySchema = z
+  .strictObject({
+    name: nameSchema,
+    slug: slugSchema.optional(),
+    description: descriptionSchema.default(''),
+    gender: z.enum(PRODUCT_GENDERS),
+    status: z.enum(PRODUCT_STATUSES).default(DEFAULT_PRODUCT_STATUS),
+    /** Whole VND. */
+    basePrice: wholeNumberSchema,
+    brand: slugSchema,
+    category: slugSchema,
+    sports: sportsSchema.default([]),
+    variants: variantsSchema.default([]),
+    images: imagesSchema.default([]),
+  })
+  .refine((body) => body.slug !== undefined || slugify(body.name) !== '', {
+    message: ADMIN_PRODUCT_MESSAGES.SLUG_NOT_DERIVABLE,
+    path: [REFERENCE_FIELDS.SLUG],
+    params: { code: EMPTY_SLUG_CODE },
+  });
 
 /**
- * PATCH /admin/products/:id body. Scalars and translations are merged; `sports`, `variants`
- * and `images`, when present, REPLACE the whole collection. `translations.en: null` removes
- * the English text (the default language cannot be removed).
+ * PATCH /admin/products/:id body. Scalars are merged (the slug only changes when one is given:
+ * URLs stay stable when a name is edited); `sports`, `variants` and `images`, when present,
+ * REPLACE the whole collection.
  */
 export const updateProductBodySchema = z
   .strictObject({
+    name: nameSchema.optional(),
+    slug: slugSchema.optional(),
+    description: descriptionSchema.optional(),
     gender: z.enum(PRODUCT_GENDERS).optional(),
     status: z.enum(PRODUCT_STATUSES).optional(),
     basePrice: wholeNumberSchema.optional(),
     brand: slugSchema.optional(),
     category: slugSchema.optional(),
-    translations: z
-      .strictObject({
-        vi: translationPatchSchema.optional(),
-        en: translationPatchSchema.nullable().optional(),
-      })
-      .refine(hasAnyValue, { message: ADMIN_PRODUCT_MESSAGES.EMPTY_TRANSLATION_UPDATE })
-      .optional(),
     sports: sportsSchema.optional(),
     variants: variantsSchema.optional(),
     images: imagesSchema.optional(),
@@ -180,10 +156,9 @@ export const updateProductBodySchema = z
 
 const textFilterSchema = (max: number): z.ZodString => z.string().trim().min(1).max(max);
 
-/** GET /admin/products query string. `q` is exposed as `search` and `lang` as `locale`. */
+/** GET /admin/products query string. `q` is exposed as `search`. */
 export const listAdminProductsQuerySchema = z
   .object({
-    [ADMIN_PRODUCT_QUERY_PARAMS.LANG]: langSchema,
     [ADMIN_PRODUCT_QUERY_PARAMS.PAGE]: z.coerce
       .number()
       .int()
@@ -205,9 +180,8 @@ export const listAdminProductsQuerySchema = z
       .enum(ADMIN_PRODUCT_SORTS)
       .default(DEFAULT_ADMIN_PRODUCT_SORT),
   })
-  .transform(({ q, lang, ...rest }) => ({
+  .transform(({ q, ...rest }) => ({
     ...rest,
-    locale: lang,
     ...(q === undefined ? {} : { search: q }),
   }));
 

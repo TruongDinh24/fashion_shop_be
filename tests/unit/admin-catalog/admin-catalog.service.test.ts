@@ -26,8 +26,8 @@ const BRAND: AdminBrandView = {
 
 const COLOR: AdminColorView = {
   code: 'black',
+  label: 'Đen',
   hex: '#111111',
-  labels: { vi: 'Đen', en: 'Black' },
   variantCount: 3,
   createdAt: new Date('2026-01-01T00:00:00Z'),
 };

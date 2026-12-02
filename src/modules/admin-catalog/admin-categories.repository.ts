@@ -9,9 +9,9 @@ import type { Database } from '../../db/client.js';
 import { categories, products } from '../../db/schema/index.js';
 import type { AdminCategoryView } from './admin-categories.types.js';
 import { assertValidCategoryParent } from './admin-categories.rules.js';
-import { categoryTranslationStore } from './admin-categories.translations.js';
 import { toCountMap } from './admin-catalog.counts.js';
 import type { AdminCategoriesRepository } from './admin-catalog.entity-services.js';
+import { createNameSlugRules } from './admin-catalog.name-slug.js';
 import {
   inUseError,
   requireValue,
@@ -20,12 +20,6 @@ import {
   type ConflictInfo,
   type UniqueConflicts,
 } from './admin-catalog.transaction.js';
-import {
-  applyTranslationPatch,
-  groupTranslations,
-  insertTranslations,
-  NO_TRANSLATIONS,
-} from './admin-catalog.translations.js';
 import type { Queryable } from './admin-catalog.types.js';
 
 const SLUG_TAKEN: ConflictInfo = {
@@ -36,17 +30,32 @@ const IN_USE: ConflictInfo = {
   code: ERROR_CODES.CATEGORY_IN_USE,
   message: ADMIN_CATALOG_MESSAGES.CATEGORY_IN_USE,
 };
+/** Names are unique across the whole tree (not per parent), ignoring case and accents. */
+const nameRules = createNameSlugRules({
+  table: categories,
+  id: categories.id,
+  name: categories.name,
+  slug: categories.slug,
+  nameTaken: {
+    code: ERROR_CODES.CATEGORY_NAME_TAKEN,
+    message: ADMIN_CATALOG_MESSAGES.CATEGORY_NAME_TAKEN,
+  },
+});
 const UNIQUE_CONFLICTS: UniqueConflicts = new Map([
   [CATALOG_UNIQUE_CONSTRAINTS.CATEGORY_SLUG, SLUG_TAKEN],
+  // A concurrent write of the same name slips past the explicit check; the index answers the same 409.
+  [CATALOG_UNIQUE_CONSTRAINTS.CATEGORY_NAME, nameRules.nameConflict],
 ]);
 
-/** Categories with their usage counts and both languages; one category when `id` is given. */
+/** Categories with their usage counts; one category when `id` is given. */
 async function loadViews(db: Queryable, id?: string): Promise<readonly AdminCategoryView[]> {
-  const [rows, productCounts, childCounts, translationRows] = await Promise.all([
+  const [rows, productCounts, childCounts] = await Promise.all([
     db
       .select({
         id: categories.id,
         parentId: categories.parentId,
+        name: categories.name,
+        slug: categories.slug,
         sortOrder: categories.sortOrder,
         createdAt: categories.createdAt,
       })
@@ -64,16 +73,13 @@ async function loadViews(db: Queryable, id?: string): Promise<readonly AdminCate
       .where(isNotNull(categories.parentId))
       .groupBy(categories.parentId)
       .then(toCountMap),
-    categoryTranslationStore.listRows(db, id),
   ]);
-  const translations = groupTranslations(translationRows);
 
   return rows.map((row) =>
     Object.freeze({
       ...row,
       productCount: productCounts.get(row.id) ?? 0,
       childCount: childCounts.get(row.id) ?? 0,
-      translations: translations.get(row.id) ?? NO_TRANSLATIONS,
     }),
   );
 }
@@ -134,14 +140,14 @@ export function createAdminCategoriesRepository(db: Database): AdminCategoriesRe
       return runCatalogWrite(db, UNIQUE_CONFLICTS, async (tx) => {
         const parentId = input.parentId ?? null;
         await assertParentAllowed(tx, undefined, parentId);
+        await nameRules.assertNameAvailable(tx, input.name);
+        const slug = input.slug ?? (await nameRules.availableSlug(tx, input.name));
 
         const [created] = await tx
           .insert(categories)
-          .values({ parentId, sortOrder: input.sortOrder })
+          .values({ parentId, sortOrder: input.sortOrder, name: input.name, slug })
           .returning({ id: categories.id });
-        const id = requireValue(created?.id);
-        await insertTranslations(categoryTranslationStore, tx, id, input.translations);
-        return id;
+        return requireValue(created?.id);
       });
     },
 
@@ -154,16 +160,18 @@ export function createAdminCategoriesRepository(db: Database): AdminCategoriesRe
         if (patch.parentId !== undefined) {
           await assertParentAllowed(tx, id, patch.parentId);
         }
+        if (patch.name !== undefined) {
+          await nameRules.assertNameAvailable(tx, patch.name, id);
+        }
 
         const changes = {
           ...(patch.parentId === undefined ? {} : { parentId: patch.parentId }),
           ...(patch.sortOrder === undefined ? {} : { sortOrder: patch.sortOrder }),
+          ...(patch.name === undefined ? {} : { name: patch.name }),
+          ...(patch.slug === undefined ? {} : { slug: patch.slug }),
         };
         if (Object.keys(changes).length > 0) {
           await tx.update(categories).set(changes).where(eq(categories.id, id));
-        }
-        if (patch.translations !== undefined) {
-          await applyTranslationPatch(categoryTranslationStore, tx, id, patch.translations);
         }
         return true;
       });

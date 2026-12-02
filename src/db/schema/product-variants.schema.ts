@@ -13,7 +13,7 @@ export const productVariants = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     sku: text('sku').notNull().unique(),
     size: text('size').notNull(),
-    /** Language-neutral key into `colors`; the display label is in `color_translations`. */
+    /** Language-neutral key into `colors`; the display label is `colors.label`. */
     colorCode: text('color_code')
       .notNull()
       .references(() => colors.code, { onDelete: 'restrict' }),

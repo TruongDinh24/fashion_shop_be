@@ -2,10 +2,9 @@
 import { BRAND_SLUGS, CATEGORY_SLUGS, COLOR_CODES, SPORT_SLUGS } from './catalog-fixture-data.js';
 
 export const NEW_PRODUCT = Object.freeze({
-  VI_NAME: 'Giày chạy bộ Aero 9',
-  VI_SLUG: 'giay-chay-bo-aero-9',
-  EN_NAME: 'Aero 9 Running Shoes',
-  EN_SLUG: 'aero-9-running-shoes',
+  NAME: 'Giày chạy bộ Aero 9',
+  SLUG: 'giay-chay-bo-aero-9',
+  DESCRIPTION: 'Nhẹ và êm cho chạy đường dài',
   SKU_BLACK: 'AERO-9-42-BLK',
   SKU_WHITE: 'AERO-9-43-WHT',
   BASE_PRICE: 2_000_000,
@@ -13,28 +12,28 @@ export const NEW_PRODUCT = Object.freeze({
 } as const);
 
 export interface CreatePayload {
+  readonly name: string;
+  readonly slug?: string;
+  readonly description?: string;
   readonly gender: string;
   readonly status?: string;
   readonly basePrice: number;
   readonly brand: string;
   readonly category: string;
-  readonly translations: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly sports?: readonly string[];
   readonly variants?: readonly Readonly<Record<string, string | number | null>>[];
   readonly images?: readonly Readonly<Record<string, string | number>>[];
 }
 
-/** A complete, valid payload: two languages, two sports, two variants, two images. */
+/** A complete, valid payload: two sports, two variants, two images. */
 export function validCreatePayload(overrides: Partial<CreatePayload> = {}): CreatePayload {
   return {
+    name: NEW_PRODUCT.NAME,
+    description: NEW_PRODUCT.DESCRIPTION,
     gender: 'men',
     basePrice: NEW_PRODUCT.BASE_PRICE,
     brand: BRAND_SLUGS.AEROFLEX,
     category: CATEGORY_SLUGS.RUNNING_SHOES,
-    translations: {
-      vi: { name: NEW_PRODUCT.VI_NAME, description: 'Nhẹ và êm cho chạy đường dài' },
-      en: { name: NEW_PRODUCT.EN_NAME, description: 'Light and cushioned' },
-    },
     sports: [SPORT_SLUGS.RUNNING, SPORT_SLUGS.FOOTBALL],
     variants: [
       {
@@ -70,14 +69,9 @@ export interface AdminDetailBody {
       readonly basePrice: number;
       readonly brand: { readonly name: string; readonly slug: string };
       readonly category: { readonly name: string; readonly slug: string };
-      readonly translations: {
-        readonly vi: { readonly name: string; readonly slug: string; readonly description: string };
-        readonly en: {
-          readonly name: string;
-          readonly slug: string;
-          readonly description: string;
-        } | null;
-      };
+      readonly name: string;
+      readonly slug: string;
+      readonly description: string;
       readonly sports: readonly { readonly name: string; readonly slug: string }[];
       readonly variants: readonly {
         readonly id: string;

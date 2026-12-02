@@ -20,7 +20,6 @@ export interface AdminProductListItem {
   readonly id: string;
   readonly status: ProductStatus;
   readonly gender: ProductGender;
-  /** Name and slug in the requested language (default language when not translated). */
   readonly name: string;
   readonly slug: string;
   readonly brand: NamedRef;
@@ -34,12 +33,6 @@ export interface AdminProductListItem {
 export interface AdminProductPage {
   readonly items: readonly AdminProductListItem[];
   readonly total: number;
-}
-
-export interface AdminProductTranslation {
-  readonly name: string;
-  readonly slug: string;
-  readonly description: string;
 }
 
 export interface AdminVariantView {
@@ -63,21 +56,18 @@ export interface AdminImageView {
   readonly variantSku: string | null;
 }
 
-/** Raw editing view of a product: every translation, every variant, whatever the status. */
+/** Raw editing view of a product: every variant, whatever the status. */
 export interface AdminProductDetail {
   readonly id: string;
   readonly status: ProductStatus;
   readonly gender: ProductGender;
+  readonly name: string;
+  readonly slug: string;
+  readonly description: string;
   readonly currency: string;
   readonly basePrice: number;
   readonly brand: NamedRef;
-  /** Category name and slug in the default language. */
   readonly category: NamedRef;
-  readonly translations: {
-    readonly vi: AdminProductTranslation;
-    readonly en: AdminProductTranslation | null;
-  };
-  /** Sports with their default-language names and slugs. */
   readonly sports: readonly NamedRef[];
   readonly variants: readonly AdminVariantView[];
   readonly images: readonly AdminImageView[];
@@ -101,7 +91,7 @@ export interface AdminProductsRepository {
   list(params: AdminProductListParams): Promise<AdminProductPage>;
   findById(id: string): Promise<AdminProductDetail | undefined>;
   /**
-   * Insert the product with its translations, sports, variants and images in one transaction.
+   * Insert the product with its sports, variants and images in one transaction.
    * @returns the new product id
    * @throws UnprocessableEntityError for unknown brand/category/sport/color/variant references
    * @throws ConflictError for a taken slug or sku

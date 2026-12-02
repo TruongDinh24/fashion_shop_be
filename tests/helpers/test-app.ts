@@ -29,6 +29,7 @@ export function buildTestEnv(overrides: EnvInput = {}): EnvInput {
     JWT_SECRET: TEST_JWT_SECRET,
     RATE_LIMIT_MAX: '10000',
     AUTH_RATE_LIMIT_MAX: '10000',
+    IMPORT_RATE_LIMIT_MAX: '10000',
     DB_CONNECTION_TIMEOUT_MS: '3000',
     DB_HEALTHCHECK_TIMEOUT_MS: '2000',
     ...overrides,

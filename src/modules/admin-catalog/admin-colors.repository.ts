@@ -1,14 +1,12 @@
-import { and, asc, count, eq } from 'drizzle-orm';
+import { asc, count, eq } from 'drizzle-orm';
 import {
   ADMIN_CATALOG_MESSAGES,
   CATALOG_UNIQUE_CONSTRAINTS,
   IN_USE_PATHS,
 } from '../../constants/admin-catalog.constants.js';
-import { DEFAULT_LOCALE, type Locale } from '../../constants/catalog.constants.js';
-import { SECONDARY_LOCALE } from '../../constants/admin-products.constants.js';
 import { ERROR_CODES } from '../../constants/error-codes.constants.js';
 import type { Database } from '../../db/client.js';
-import { colors, colorTranslations, productVariants } from '../../db/schema/index.js';
+import { colors, productVariants } from '../../db/schema/index.js';
 import { toCountMap } from './admin-catalog.counts.js';
 import type { AdminColorsRepository } from './admin-catalog.entity-services.js';
 import {
@@ -19,7 +17,6 @@ import {
   type UniqueConflicts,
 } from './admin-catalog.transaction.js';
 import type { Queryable } from './admin-catalog.types.js';
-import type { UpdateColorInput } from './admin-colors.schemas.js';
 import type { AdminColorView } from './admin-colors.types.js';
 
 const CODE_TAKEN: ConflictInfo = {
@@ -34,11 +31,16 @@ const UNIQUE_CONFLICTS: UniqueConflicts = new Map([
   [CATALOG_UNIQUE_CONSTRAINTS.COLOR_CODE, CODE_TAKEN],
 ]);
 
-/** Colors with their usage count and both labels; one color when `code` is given. */
+/** Colors with their usage count; one color when `code` is given. */
 async function loadViews(db: Queryable, code?: string): Promise<readonly AdminColorView[]> {
-  const [rows, variantCounts, labelRows] = await Promise.all([
+  const [rows, variantCounts] = await Promise.all([
     db
-      .select({ code: colors.code, hex: colors.hex, createdAt: colors.createdAt })
+      .select({
+        code: colors.code,
+        label: colors.label,
+        hex: colors.hex,
+        createdAt: colors.createdAt,
+      })
       .from(colors)
       .where(code === undefined ? undefined : eq(colors.code, code))
       .orderBy(asc(colors.code)),
@@ -47,24 +49,10 @@ async function loadViews(db: Queryable, code?: string): Promise<readonly AdminCo
       .from(productVariants)
       .groupBy(productVariants.colorCode)
       .then(toCountMap),
-    db
-      .select()
-      .from(colorTranslations)
-      .where(code === undefined ? undefined : eq(colorTranslations.colorCode, code)),
   ]);
 
-  const labelOf = (colorCode: string, locale: Locale): string | undefined =>
-    labelRows.find((row) => row.colorCode === colorCode && row.locale === locale)?.label;
-
   return rows.map((row) =>
-    Object.freeze({
-      ...row,
-      variantCount: variantCounts.get(row.code) ?? 0,
-      labels: Object.freeze({
-        vi: labelOf(row.code, DEFAULT_LOCALE) ?? row.code,
-        en: labelOf(row.code, SECONDARY_LOCALE) ?? null,
-      }),
-    }),
+    Object.freeze({ ...row, variantCount: variantCounts.get(row.code) ?? 0 }),
   );
 }
 
@@ -78,41 +66,6 @@ async function lockColor(db: Queryable, code: string): Promise<boolean> {
   return row !== undefined;
 }
 
-async function upsertLabel(
-  db: Queryable,
-  code: string,
-  locale: Locale,
-  label: string,
-): Promise<void> {
-  await db
-    .insert(colorTranslations)
-    .values({ colorCode: code, locale, label })
-    .onConflictDoUpdate({
-      target: [colorTranslations.colorCode, colorTranslations.locale],
-      set: { label },
-    });
-}
-
-/** Merge the label patch: a string sets that language's label, `null` removes the English one. */
-async function applyLabelPatch(
-  db: Queryable,
-  code: string,
-  labels: NonNullable<UpdateColorInput['labels']>,
-): Promise<void> {
-  if (labels.vi !== undefined) {
-    await upsertLabel(db, code, DEFAULT_LOCALE, labels.vi);
-  }
-  if (labels.en === null) {
-    await db
-      .delete(colorTranslations)
-      .where(
-        and(eq(colorTranslations.colorCode, code), eq(colorTranslations.locale, SECONDARY_LOCALE)),
-      );
-  } else if (labels.en !== undefined) {
-    await upsertLabel(db, code, SECONDARY_LOCALE, labels.en);
-  }
-}
-
 export function createAdminColorsRepository(db: Database): AdminColorsRepository {
   const repository: AdminColorsRepository = {
     list: () => loadViews(db),
@@ -124,8 +77,9 @@ export function createAdminColorsRepository(db: Database): AdminColorsRepository
 
     async create(input) {
       return runCatalogWrite(db, UNIQUE_CONFLICTS, async (tx) => {
-        await tx.insert(colors).values({ code: input.code, hex: input.hex ?? null });
-        await applyLabelPatch(tx, input.code, input.labels);
+        await tx
+          .insert(colors)
+          .values({ code: input.code, label: input.label, hex: input.hex ?? null });
         return input.code;
       });
     },
@@ -135,11 +89,12 @@ export function createAdminColorsRepository(db: Database): AdminColorsRepository
         if (!(await lockColor(tx, code))) {
           return false;
         }
-        if (patch.hex !== undefined) {
-          await tx.update(colors).set({ hex: patch.hex }).where(eq(colors.code, code));
-        }
-        if (patch.labels !== undefined) {
-          await applyLabelPatch(tx, code, patch.labels);
+        const changes = {
+          ...(patch.hex === undefined ? {} : { hex: patch.hex }),
+          ...(patch.label === undefined ? {} : { label: patch.label }),
+        };
+        if (Object.keys(changes).length > 0) {
+          await tx.update(colors).set(changes).where(eq(colors.code, code));
         }
         return true;
       });

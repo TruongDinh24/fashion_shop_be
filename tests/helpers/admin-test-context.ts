@@ -47,7 +47,7 @@ export interface AdminTestContext {
   /** Insert an admin row directly with SQL (what the README documents) and return its id. */
   insertAdminWithSql(email: string, password: string): Promise<string>;
   login(email: string, password: string): Promise<string>;
-  /** Id of the product whose Vietnamese slug is `slug`. */
+  /** Id of the product whose slug is `slug`. */
   productIdBySlug(slug: string): Promise<string>;
 }
 
@@ -75,7 +75,8 @@ export function useAdminTestContext(storage?: StorageService): AdminTestContext 
   beforeEach(async () => {
     accounts.clear();
     const { pool } = app();
-    await pool.query('TRUNCATE TABLE users');
+    // CASCADE: orders (and their items) reference users.
+    await pool.query('TRUNCATE TABLE users CASCADE');
     await truncateCatalog(pool);
     await insertCatalogFixtures(pool);
   });
@@ -128,15 +129,15 @@ export function useAdminTestContext(storage?: StorageService): AdminTestContext 
     },
 
     async productIdBySlug(slug) {
-      const result = await app().pool.query<{ product_id: string }>(
-        "SELECT product_id FROM product_translations WHERE locale = 'vi' AND slug = $1",
+      const result = await app().pool.query<{ id: string }>(
+        'SELECT id FROM products WHERE slug = $1',
         [slug],
       );
       const row = result.rows[0];
       if (row === undefined) {
-        throw new Error(`No product with Vietnamese slug ${slug}`);
+        throw new Error(`No product with slug ${slug}`);
       }
-      return row.product_id;
+      return row.id;
     },
   };
 

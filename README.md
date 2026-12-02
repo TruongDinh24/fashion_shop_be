@@ -18,8 +18,8 @@ This repository contains only the platform layer — configuration, database acc
 # 1. Install dependencies
 npm install
 
-# 2. Create your local environment file
-cp .env.example .env
+# 2. Create your local environment file (there is no .env.example: copy the
+#    template from HANDOVER.md section 5 and set JWT_SECRET, min 32 chars)
 
 # 3. Start PostgreSQL (main + test databases)
 docker compose up -d
@@ -56,7 +56,7 @@ curl http://localhost:3000/api/v1/health/ready
 | `npm run test:coverage`    | All tests with V8 coverage (80% gate on lines/branches/funcs/stmts)    |
 | `npm run db:generate`      | Generate a SQL migration from `src/db/schema` changes                  |
 | `npm run db:migrate`       | Apply pending migrations from `src/db/migrations`                      |
-| `npm run db:seed`          | Load ~20 bilingual (vi + en) sample products (idempotent, not in prod) |
+| `npm run db:seed`          | Load ~20 Vietnamese sample products (idempotent, not in prod)          |
 | `npm run db:studio`        | Open Drizzle Studio                                                    |
 | `npm run admin:hash`       | Print the scrypt hash of a password for the admin `INSERT` (see below) |
 
@@ -64,27 +64,33 @@ curl http://localhost:3000/api/v1/health/ready
 
 All variables are validated at startup by `src/config/env.schema.ts`. Invalid configuration aborts the process with a readable error.
 
-| Variable                    | Default       | Description                                                              |
-| --------------------------- | ------------- | ------------------------------------------------------------------------ |
-| `NODE_ENV`                  | `development` | `development` \| `test` \| `production`                                  |
-| `PORT`                      | `3000`        | HTTP port                                                                |
-| `HOST`                      | `0.0.0.0`     | Bind address                                                             |
-| `TRUST_PROXY`               | `false`       | Express `trust proxy`: `true`/`false`, hop count, or subnet list         |
-| `SHUTDOWN_TIMEOUT_MS`       | `10000`       | Force-exit if graceful shutdown takes longer                             |
-| `LOG_LEVEL`                 | `info`        | `fatal` \| `error` \| `warn` \| `info` \| `debug` \| `trace` \| `silent` |
-| `CORS_ORIGINS`              | _(empty)_     | Comma-separated allowed origins; empty disables CORS; `*` allows any     |
-| `RATE_LIMIT_WINDOW_MS`      | `900000`      | Rate-limit window                                                        |
-| `RATE_LIMIT_MAX`            | `100`         | Max requests per IP per window                                           |
-| `DATABASE_URL`              | — (required)  | `postgres://user:pass@host:port/db`                                      |
-| `DB_POOL_MAX`               | `10`          | Max pool clients                                                         |
-| `DB_POOL_IDLE_TIMEOUT_MS`   | `30000`       | Idle client timeout                                                      |
-| `DB_CONNECTION_TIMEOUT_MS`  | `5000`        | Connection acquisition timeout                                           |
-| `DB_HEALTHCHECK_TIMEOUT_MS` | `2000`        | Timeout for the readiness `SELECT 1`                                     |
-| `DB_SSL`                    | `false`       | Use TLS for database connections                                         |
-| `DB_VERIFY_ON_BOOT`         | `true`        | Ping the database at boot and exit if unreachable                        |
-| `CLOUDINARY_CLOUD_NAME`     | _(unset)_     | Cloudinary cloud name (product image upload)                             |
-| `CLOUDINARY_API_KEY`        | _(unset)_     | Cloudinary API key                                                       |
-| `CLOUDINARY_API_SECRET`     | _(unset)_     | Cloudinary API secret (never commit it)                                  |
+| Variable                      | Default       | Description                                                              |
+| ----------------------------- | ------------- | ------------------------------------------------------------------------ |
+| `NODE_ENV`                    | `development` | `development` \| `test` \| `production`                                  |
+| `PORT`                        | `3000`        | HTTP port                                                                |
+| `HOST`                        | `0.0.0.0`     | Bind address                                                             |
+| `TRUST_PROXY`                 | `false`       | Express `trust proxy`: `true`/`false`, hop count, or subnet list         |
+| `SHUTDOWN_TIMEOUT_MS`         | `10000`       | Force-exit if graceful shutdown takes longer                             |
+| `LOG_LEVEL`                   | `info`        | `fatal` \| `error` \| `warn` \| `info` \| `debug` \| `trace` \| `silent` |
+| `CORS_ORIGINS`                | _(empty)_     | Comma-separated allowed origins; empty disables CORS; `*` allows any     |
+| `RATE_LIMIT_WINDOW_MS`        | `900000`      | Rate-limit window                                                        |
+| `RATE_LIMIT_MAX`              | `100`         | Max requests per IP per window                                           |
+| `DATABASE_URL`                | — (required)  | `postgres://user:pass@host:port/db`                                      |
+| `DB_POOL_MAX`                 | `10`          | Max pool clients                                                         |
+| `DB_POOL_IDLE_TIMEOUT_MS`     | `30000`       | Idle client timeout                                                      |
+| `DB_CONNECTION_TIMEOUT_MS`    | `5000`        | Connection acquisition timeout                                           |
+| `DB_HEALTHCHECK_TIMEOUT_MS`   | `2000`        | Timeout for the readiness `SELECT 1`                                     |
+| `DB_SSL`                      | `false`       | Use TLS for database connections                                         |
+| `DB_VERIFY_ON_BOOT`           | `true`        | Ping the database at boot and exit if unreachable                        |
+| `JWT_SECRET`                  | — (required)  | JWT signing secret, at least 32 characters                               |
+| `JWT_EXPIRES_IN`              | `1h`          | Access token lifetime                                                    |
+| `AUTH_RATE_LIMIT_WINDOW_MS`   | `900000`      | Window of the register/login limiters                                    |
+| `AUTH_RATE_LIMIT_MAX`         | `20`          | Max register/login attempts per IP per window                            |
+| `IMPORT_RATE_LIMIT_WINDOW_MS` | `900000`      | Window of the Excel product import limiter                               |
+| `IMPORT_RATE_LIMIT_MAX`       | `30`          | Max Excel imports per IP per window                                      |
+| `CLOUDINARY_CLOUD_NAME`       | _(unset)_     | Cloudinary cloud name (product image upload)                             |
+| `CLOUDINARY_API_KEY`          | _(unset)_     | Cloudinary API key                                                       |
+| `CLOUDINARY_API_SECRET`       | _(unset)_     | Cloudinary API secret (never commit it)                                  |
 
 The three `CLOUDINARY_*` variables are optional but all-or-nothing: setting only some of them aborts the boot. Without them the server runs normally and `POST /api/v1/admin/uploads/product-images` answers `503 STORAGE_NOT_CONFIGURED`. Create a free account at cloudinary.com and copy the three values from the dashboard (Settings > API Keys).
 
@@ -128,21 +134,19 @@ Run `npm run db:migrate` then `npm run db:seed` for sample data. Prices are whol
 | GET    | `/api/v1/products/:slug`  | `200` `{ product }` with variants, images and sports; `404 PRODUCT_NOT_FOUND` |
 | GET    | `/api/v1/catalog/filters` | `200` option lists for the filter UI (see below)                              |
 
-`GET /catalog/filters?lang=vi|en` returns `{ categories (2-level tree with children), brands, sports, colors ({ code, label, hex }), sizes, genders, sorts, price: { min, max } }`. Only options used by at least one public (active) product are listed, so selecting one never gives an empty product list; `price` is `{ min: null, max: null }` when nothing is for sale. Slugs, codes and sizes are exactly what `GET /products` accepts for `category`, `sport`, `brand`, `color` and `size`.
+`GET /catalog/filters` returns `{ categories (2-level tree with children), brands, sports, colors ({ code, label, hex }), sizes, genders, sorts, price: { min, max } }`. Only options used by at least one public (active) product are listed, so selecting one never gives an empty product list; `price` is `{ min: null, max: null }` when nothing is for sale. Slugs, codes and sizes are exactly what `GET /products` accepts for `category`, `sport`, `brand`, `color` and `size`.
 
-`GET /products` query parameters (all optional): `lang` (`vi` default, or `en`), `page` (default 1), `limit` (default 20, max 100), `category` (slug, includes sub-categories), `brand`, `sport`, `gender` (`men|women|unisex|kids`), `size`, `color`, `minPrice`, `maxPrice`, `q` (accent-insensitive full-text search over name and description, e.g. `giay chay bo`), `sort` (`newest` default, `price_asc`, `price_desc`). `size`, `color` and the price bounds are matched against the same variant. Importing `postman/FashionShop_User_API.postman_collection.json` gives ready-made requests.
+`GET /products` query parameters (all optional): `page` (default 1), `limit` (default 20, max 100), `category` (slug, includes sub-categories), `brand`, `sport`, `gender` (`men|women|unisex|kids`), `size`, `color`, `minPrice`, `maxPrice`, `q` (accent-insensitive full-text search over name and description, e.g. `giay chay bo`), `sort` (`newest` default, `price_asc`, `price_desc`). `size`, `color` and the price bounds are matched against the same variant. Importing `postman/FashionShop_User_API.postman_collection.json` gives ready-made requests.
 
-#### Languages (`?lang=vi|en`)
+#### Language
 
-Both endpoints take `?lang=vi|en` (default `vi`; anything else is `400 VALIDATION_ERROR`). Product, category and sport names/slugs, product descriptions and color labels live in translation tables, so the same product has a different name and slug per language (`giay-chay-bo-aeroflex-pulse-2` in Vietnamese, `aeroflex-pulse-2-running-shoes` in English). Brands are not translated.
+The catalog is **Vietnamese only**: product, category and sport names/slugs, product descriptions and color labels are plain columns on their tables, and there is no `?lang=` parameter (a leftover `lang` query parameter is ignored). Brands, categories and sports have unique names (ignoring case and accents) and unique slugs.
 
-- A slug only resolves in its own language: `GET /products/aeroflex-pulse-2-running-shoes?lang=en` works, the same slug with `lang=vi` is `404`. `category`, `sport` and `color` filters use the slugs/labels of the requested language; a color is also matched by its stable code (`black`). A category or sport without a translation in the requested language is matched by its Vietnamese slug, the one the filter menu shows for it.
-- `q` searches only the requested language's text (`lang=en&q=running shoes`; Vietnamese text finds nothing with `lang=en`, and the reverse).
-- A product, category, sport or color without a translation in the requested language falls back to the Vietnamese text (per translation row, not per field). Such a product is listed, and addressed, by its Vietnamese slug, but it is not found by `q` in the other language.
-- Variants return `color` (localized label), `colorCode` (stable, e.g. `black`) and `colorHex`. An image without stored alt text uses the localized product name as `alt`.
-- Every product, category and sport must have a Vietnamese translation; one without it is not listed.
+- `category`, `sport` and `brand` filters take slugs; `color` takes the stable code (`black`) or its label (`Đen`, accent-insensitive).
+- `q` searches the product name and description with accent-insensitive full-text search.
+- Variants return `color` (the label), `colorCode` (stable, e.g. `black`) and `colorHex`. An image without stored alt text uses the product name as `alt`.
 
-The migration `0003_catalog_fulltext_search.sql` runs `CREATE EXTENSION unaccent` (a trusted extension on PostgreSQL 13+, so the database owner can create it; older versions or restricted hosts need a superuser to run it once). Migration `0004_catalog_translations.sql` moves the existing name/slug/description (and free-text colors) into Vietnamese translations before dropping the old columns, and moves the full-text index to `product_translations`.
+The migration `0003_catalog_fulltext_search.sql` runs `CREATE EXTENSION unaccent` (a trusted extension on PostgreSQL 13+, so the database owner can create it; older versions or restricted hosts need a superuser to run it once). Migration `0007_single_language.sql` moves the Vietnamese text of the former translation tables back onto `products`, `categories`, `sports` and `colors`, drops those tables, the `locale` enum and `orders.locale`, and recreates the full-text index as `products_search_idx` on `products`. **Running it permanently deletes the English text.** It aborts (and changes nothing) when a product, category or sport has no Vietnamese translation; dump the translation tables first if the English text matters (`pg_dump -t product_translations -t category_translations -t sport_translations -t color_translations <db>`).
 
 ### Admin product management (admin only)
 
@@ -171,15 +175,15 @@ Use a lower-case email. Passing the password as an argument can end up in your s
 
 #### Endpoints
 
-| Method | Path                         | Result                                                                                                                                                                    |
-| ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/v1/admin/products`     | `200` `{ items, pagination }`, all statuses. Filters: `status`, `q`, `brand`, `category`, `lang`, `page`, `limit`, `sort` (`newest` default, `oldest`, `updated`, `name`) |
-| GET    | `/api/v1/admin/products/:id` | `200` `{ product }` raw editing view: both translations, every variant (raw `price`), images, sports; `404 PRODUCT_NOT_FOUND`                                             |
-| POST   | `/api/v1/admin/products`     | `201` `{ product }`                                                                                                                                                       |
-| PATCH  | `/api/v1/admin/products/:id` | `200` `{ product }`                                                                                                                                                       |
-| DELETE | `/api/v1/admin/products/:id` | `200` `{ product }` with `status: "archived"`                                                                                                                             |
+| Method | Path                         | Result                                                                                                                                                            |
+| ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/admin/products`     | `200` `{ items, pagination }`, all statuses. Filters: `status`, `q`, `brand`, `category`, `page`, `limit`, `sort` (`newest` default, `oldest`, `updated`, `name`) |
+| GET    | `/api/v1/admin/products/:id` | `200` `{ product }` raw editing view: `name`, `slug`, `description`, every variant (raw `price`), images, sports; `404 PRODUCT_NOT_FOUND`                         |
+| POST   | `/api/v1/admin/products`     | `201` `{ product }`                                                                                                                                               |
+| PATCH  | `/api/v1/admin/products/:id` | `200` `{ product }`                                                                                                                                               |
+| DELETE | `/api/v1/admin/products/:id` | `200` `{ product }` with `status: "archived"`                                                                                                                     |
 
-`POST` body (`brand` and `category` are slugs, `sports` are Vietnamese slugs, `color` is a color code such as `black`; the Vietnamese translation is required, English is optional; an omitted `slug` is derived from the name, accents removed, with `-2`, `-3` ... added when taken):
+`POST` body (`brand` and `category` are slugs, `sports` are slugs, `color` is a color code such as `black`; `name` is required; an omitted `slug` is derived from the name, accents removed, with `-2`, `-3` ... added when taken):
 
 ```json
 {
@@ -188,10 +192,8 @@ Use a lower-case email. Passing the password as an argument can end up in your s
   "basePrice": 2000000,
   "brand": "aeroflex",
   "category": "giay-chay-bo",
-  "translations": {
-    "vi": { "name": "Giày chạy bộ Aero 9", "description": "Nhẹ và êm" },
-    "en": { "name": "Aero 9 Running Shoes", "description": "Light and cushioned" }
-  },
+  "name": "Giày chạy bộ Aero 9",
+  "description": "Nhẹ và êm",
   "sports": ["chay-bo"],
   "variants": [
     { "sku": "AERO-9-42-BLK", "size": "42", "color": "black", "price": null, "stockQuantity": 5 }
@@ -203,17 +205,33 @@ Use a lower-case email. Passing the password as an argument can end up in your s
 ```
 
 - `status` defaults to `draft`; only `active` products appear in the public API. `price` is a per-variant override in whole VND (`null` or absent uses `basePrice`). `position` defaults to the index in the array (lowest = primary image). An image `url` is an `http(s)` URL or a relative path (`products/x/1.jpg`); other schemes are rejected. The server owns `id`, `createdAt` and `updatedAt`: sending them is a `400`.
-- `PATCH` accepts any subset of the fields. Scalars and translations are **merged** (editing a name keeps the existing slug, so URLs stay stable; send `slug` to change it; a language that does not exist yet needs a `name`; `"en": null` removes English, Vietnamese cannot be removed). `sports`, `variants` and `images`, when present, **replace** the whole collection: variants are matched by `sku` (a known sku is updated in place and keeps its id, a new sku is created, a missing sku is deleted), images are rewritten (their ids change). Everything runs in one transaction: a failure leaves the product untouched.
+- `PATCH` accepts any subset of the fields. Scalars (`name`, `slug`, `description`, ...) are **merged** (editing a name keeps the existing slug, so URLs stay stable; send `slug` to change it). `sports`, `variants` and `images`, when present, **replace** the whole collection: variants are matched by `sku` (a known sku is updated in place and keeps its id, a new sku is created, a missing sku is deleted), images are rewritten (their ids change). Everything runs in one transaction: a failure leaves the product untouched.
 - `DELETE` is a **soft delete**: it sets `status = 'archived'` and returns the product. It is idempotent. Rows are never deleted, because orders will reference products. Archived products disappear from the public API but stay visible to admins.
 
-| Status | When                                                                                                                                                       |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | Body or query shape is invalid, including duplicate `sku`/size+color/sport inside the request (`VALIDATION_ERROR`)                                         |
-| `401`  | Missing, invalid or expired token, or the account no longer exists                                                                                         |
-| `403`  | Valid token, but the current role is not `admin` (`FORBIDDEN`)                                                                                             |
-| `404`  | Unknown product id (`PRODUCT_NOT_FOUND`)                                                                                                                   |
-| `409`  | Taken slug (`PRODUCT_SLUG_TAKEN`), sku (`SKU_ALREADY_EXISTS`) or size+color (`VARIANT_COMBINATION_TAKEN`)                                                  |
-| `422`  | Unknown brand, category, sport, color or image `variantSku`, or a new translation without a `name` (`UNPROCESSABLE_ENTITY`, `details` lists every problem) |
+| Status | When                                                                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | Body or query shape is invalid, including duplicate `sku`/size+color/sport inside the request (`VALIDATION_ERROR`)                                        |
+| `401`  | Missing, invalid or expired token, or the account no longer exists                                                                                        |
+| `403`  | Valid token, but the current role is not `admin` (`FORBIDDEN`)                                                                                            |
+| `404`  | Unknown product id (`PRODUCT_NOT_FOUND`)                                                                                                                  |
+| `409`  | Taken slug (`PRODUCT_SLUG_TAKEN`), sku (`SKU_ALREADY_EXISTS`) or size+color (`VARIANT_COMBINATION_TAKEN`)                                                 |
+| `422`  | Unknown brand, category, sport, color or image `variantSku`, or a name that cannot produce a slug (`UNPROCESSABLE_ENTITY`, `details` lists every problem) |
+
+### Seeding product photos (`npm run seed:images`)
+
+Replaces the placeholder gallery of every product with two real photos: it searches the web
+(Bing Images) per product, downloads the best matches, uploads them through
+`POST /admin/uploads/product-images/batch` (Cloudinary) and sets them with
+`PATCH /admin/products/:id`. Needs the API running with Cloudinary configured and an admin account.
+
+```bash
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='...' npm run seed:images
+```
+
+Products whose gallery is already all Cloudinary are skipped. Options: `SEED_IMAGES_FORCE=1`
+redoes them, `SEED_IMAGES_DRY_RUN=1` searches and downloads but changes nothing, `SEED_API_URL`
+targets another API (default `http://localhost:3000`). The photos come from the open web: check
+their licenses before using them outside a demo.
 
 ### Product image upload (admin only)
 
@@ -262,6 +280,50 @@ curl -X POST http://localhost:3000/api/v1/admin/uploads/product-images/batch \
 | `415`  | Not JPEG/PNG/WebP, or the content does not match the declared type (`UPLOAD_INVALID_TYPE`)               |
 | `503`  | Cloudinary is not configured (`STORAGE_NOT_CONFIGURED`) or rejected the upload (`STORAGE_UPLOAD_FAILED`) |
 
+### Excel product import (admin only)
+
+Create many products at once from one `.xlsx` workbook. Same admin authentication as products (checked before the body is read), plus its own rate limiter (`IMPORT_RATE_LIMIT_*`).
+
+```bash
+# 1. Download the template (headers, one example product, and a "reference" sheet listing
+#    the brand/category/sport slugs and color codes that exist right now)
+curl -o product-import-template.xlsx http://localhost:3000/api/v1/admin/products/import/template \
+  -H "Authorization: Bearer <accessToken>"
+
+# 2. Check the filled file without writing anything
+curl -X POST "http://localhost:3000/api/v1/admin/products/import?dryRun=true" \
+  -H "Authorization: Bearer <accessToken>" \
+  -F "file=@./products.xlsx;type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# 200 { "data": { "dryRun": true, "created": 0, "valid": true, "summary": { "products": 2, "variants": 3, "images": 2 }, "warnings": [] } }
+
+# 3. Import it
+curl -X POST http://localhost:3000/api/v1/admin/products/import \
+  -H "Authorization: Bearer <accessToken>" -F "file=@./products.xlsx"
+# 201 { "data": { "dryRun": false, "created": 2, "products": [{ "key": "P1", "row": 2, "id": "<uuid>", "slug": "..." }], "warnings": [] } }
+```
+
+The workbook has three sheets joined by a product key. Sheet and header names are matched trimmed and case-insensitively; unknown columns are ignored and reported in `warnings`. Header row is row 1.
+
+| Sheet               | Columns (`*` = required)                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `products`          | `key*` (unique in the file), `name*`, `slug`, `description`, `gender*`, `status` (default `draft`), `basePrice*` (whole VND), `brand*`, `category*`, `sports` (comma-separated slugs) |
+| `variants`          | `productKey*`, `sku*`, `size*`, `color*` (code), `price` (blank = base price), `stockQuantity` (default 0)                                                                            |
+| `images` (optional) | `productKey*`, `url*`, `alt`, `position`, `variantSku`                                                                                                                                |
+
+- Each product goes through the same rules as `POST /api/v1/admin/products`, and needs at least one variant row.
+- **All or nothing**: one bad cell anywhere means nothing is written. Every problem is listed (up to 200, then a last `details_truncated` entry with the total) in `error.details` with the cell as `path` (`variants!D5`, or `products!7:7` for a whole row) and `context: { sheet, row, column, key }`.
+- Cells: formulas are rejected (type the value), as are dates, decimal numbers and error values. Rich text and hyperlinks are read as plain text. A number in a text column (`size` 42) is read as text, and digit-only text in a number column is read as a number.
+- Limits: file 2 MiB; 200 products, 2000 variant rows, 2000 image rows. The file must be a real `.xlsx` (ZIP magic bytes, `xl/workbook.xml` present); the archive is inspected before it is decompressed (at most 200 entries, 20 MiB uncompressed, compression ratio 100) and the declared sizes are verified while inflating.
+- Images are referenced by URL (upload them first with the upload endpoints above).
+
+| Status | When                                                                                                                                                        |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | No file, a file in a field other than `file`, or more than one file (`UPLOAD_FILE_REQUIRED`)                                                                |
+| `409`  | A sku or explicit slug already exists, or was taken while importing (`IMPORT_CONFLICT`, details point at the rows)                                          |
+| `413`  | File larger than 2 MiB (`UPLOAD_TOO_LARGE`)                                                                                                                 |
+| `415`  | Not a real `.xlsx` workbook, or an unsafe archive (`IMPORT_INVALID_FILE`)                                                                                   |
+| `422`  | Invalid data (`IMPORT_VALIDATION_FAILED`), a sheet over its row cap (`IMPORT_TOO_MANY_ROWS`), a missing sheet or required header (`IMPORT_MISSING_COLUMNS`) |
+
 ### Admin catalog attributes (admin only)
 
 Brands, categories, sports and colors are managed with the same admin authentication as products. Sizes are free text on variants (edit them through `PATCH /api/v1/admin/products/:id`).
@@ -269,13 +331,13 @@ Brands, categories, sports and colors are managed with the same admin authentica
 | Path (all `GET` list, `POST`, and `GET`/`PATCH`/`DELETE` on the item) | Item key         | Notes                                                                                                                                   |
 | --------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `/api/v1/admin/brands[/:id]`                                          | uuid             | `name`, optional `slug` (derived from the name)                                                                                         |
-| `/api/v1/admin/categories[/:id]`                                      | uuid             | `translations` (`vi` required, `en` optional), `parentId`, `sortOrder`. Two levels only; `422 CATEGORY_PARENT_INVALID` for a bad parent |
-| `/api/v1/admin/sports[/:id]`                                          | uuid             | `translations` (`vi` required, `en` optional)                                                                                           |
-| `/api/v1/admin/colors[/:code]`                                        | the color `code` | `code` (never changes: `422 COLOR_CODE_IMMUTABLE`), `hex` (`#RRGGBB`), `labels` (`vi` required, `en` optional)                          |
+| `/api/v1/admin/categories[/:id]`                                      | uuid             | `name`, optional `slug`, `parentId`, `sortOrder`. Two levels only; `422 CATEGORY_PARENT_INVALID` for a bad parent                       |
+| `/api/v1/admin/sports[/:id]`                                          | uuid             | `name`, optional `slug` (derived from the name)                                                                                         |
+| `/api/v1/admin/colors[/:code]`                                        | the color `code` | `code` (never changes: `422 COLOR_CODE_IMMUTABLE`), `label`, `hex` (`#RRGGBB`)                                                          |
 | `GET /api/v1/admin/catalog/options`                                   | -                | Drop-down data for the product form: brands, category tree, sports, colors, sizes in use, genders, statuses, sorts (any product status) |
 
 - Lists are not paginated and carry usage counts (`productCount`, `childCount`, `variantCount`). `POST` answers `201`, `PATCH` `200`, both with the entity under `data.<brand|category|sport|color>`.
-- `PATCH` merges per field and per language (`"en": null` removes a translation; adding a language needs a `name`). Changing a slug changes the public URL; renaming keeps it.
+- `PATCH` merges per field. Changing a slug changes the public URL; renaming keeps it.
 - `DELETE` is a **hard delete** that answers `204` with no body, and only when nothing refers to the row; otherwise `409` `BRAND_IN_USE` / `CATEGORY_IN_USE` (has products or sub-categories) / `SPORT_IN_USE` / `COLOR_IN_USE`, with `details` giving the counts. Taken slugs/codes answer `409` `*_SLUG_TAKEN` / `COLOR_CODE_TAKEN`.
 
 ## Folder conventions

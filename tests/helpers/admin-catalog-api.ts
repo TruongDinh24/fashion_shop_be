@@ -63,30 +63,27 @@ export interface NameSlugJson {
   readonly slug: string;
 }
 
-export interface TranslationsJson {
-  readonly vi: NameSlugJson;
-  readonly en: NameSlugJson | null;
-}
-
 export interface CategoryJson {
   readonly id: string;
   readonly parentId: string | null;
+  readonly name: string;
+  readonly slug: string;
   readonly sortOrder: number;
-  readonly translations: TranslationsJson;
   readonly productCount: number;
   readonly childCount: number;
 }
 
 export interface SportJson {
   readonly id: string;
-  readonly translations: TranslationsJson;
+  readonly name: string;
+  readonly slug: string;
   readonly productCount: number;
 }
 
 export interface ColorJson {
   readonly code: string;
+  readonly label: string;
   readonly hex: string | null;
-  readonly labels: { readonly vi: string; readonly en: string | null };
   readonly variantCount: number;
 }
 
@@ -131,17 +128,23 @@ export interface OptionsBody {
     }[];
     readonly categories: readonly {
       readonly id: string;
-      readonly translations: TranslationsJson;
+      readonly name: string;
+      readonly slug: string;
       readonly children: readonly {
         readonly id: string;
-        readonly translations: TranslationsJson;
+        readonly name: string;
+        readonly slug: string;
       }[];
     }[];
-    readonly sports: readonly { readonly id: string; readonly translations: TranslationsJson }[];
+    readonly sports: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly slug: string;
+    }[];
     readonly colors: readonly {
       readonly code: string;
+      readonly label: string;
       readonly hex: string | null;
-      readonly labels: { readonly vi: string; readonly en: string | null };
     }[];
     readonly sizes: readonly string[];
     readonly genders: readonly string[];

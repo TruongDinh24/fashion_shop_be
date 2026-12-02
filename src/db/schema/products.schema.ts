@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { char, check, index, integer, pgEnum, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  char,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { UNIQUE_CONSTRAINTS } from '../../constants/admin-products.constants.js';
 import {
   CURRENCY_CODE_LENGTH,
   DEFAULT_CURRENCY,
@@ -15,7 +27,9 @@ export const productStatusEnum = pgEnum('product_status', PRODUCT_STATUSES);
 
 /**
  * Sellable products. `basePrice` is whole VND; a variant may override it.
- * Language-dependent text (name, slug, description) lives in `product_translations`.
+ *
+ * The full-text GIN index (`products_search_idx`) lives in a hand-written migration because
+ * drizzle-kit cannot express the unaccent expression.
  */
 export const products = pgTable(
   'products',
@@ -27,6 +41,9 @@ export const products = pgTable(
     categoryId: uuid('category_id')
       .notNull()
       .references(() => categories.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    description: text('description').notNull().default(''),
     gender: productGenderEnum('gender').notNull(),
     status: productStatusEnum('status').notNull().default(DEFAULT_PRODUCT_STATUS),
     basePrice: integer('base_price').notNull(),
@@ -45,5 +62,6 @@ export const products = pgTable(
     index('products_category_id_status_idx').on(table.categoryId, table.status),
     index('products_brand_id_idx').on(table.brandId),
     index('products_gender_idx').on(table.gender),
+    unique(UNIQUE_CONSTRAINTS.PRODUCT_SLUG).on(table.slug),
   ],
 );

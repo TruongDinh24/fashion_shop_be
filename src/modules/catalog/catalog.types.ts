@@ -1,4 +1,4 @@
-import type { Locale, ProductGender, ProductSort } from '../../constants/catalog.constants.js';
+import type { ProductGender, ProductSort } from '../../constants/catalog.constants.js';
 
 /** A filter choice shown in a menu: its text and the slug the products endpoint accepts. */
 export interface FilterOption {
@@ -14,7 +14,7 @@ export interface CategoryFilterOption extends FilterOption {
 export interface ColorFilterOption {
   /** Stable code accepted by `?color=`. */
   readonly code: string;
-  /** Display label in the requested language (default language when untranslated). */
+  /** Display label of the color. */
   readonly label: string;
   readonly hex: string | null;
 }
@@ -32,16 +32,15 @@ export interface CategoryRow extends FilterOption {
 }
 
 /**
- * Everything here only covers what PUBLIC products use (active, with default-language text), so
- * no option leads to an empty product list. Text comes in the requested language and falls back to
- * the default language per row.
+ * Everything here only covers what PUBLIC (active) products use, so no option leads to an empty
+ * product list.
  */
 export interface CatalogFiltersRepository {
   /** Used categories plus the parents of used sub-categories, ordered by `sort_order`. */
-  listCategories(locale: Locale): Promise<readonly CategoryRow[]>;
+  listCategories(): Promise<readonly CategoryRow[]>;
   listBrands(): Promise<readonly FilterOption[]>;
-  listSports(locale: Locale): Promise<readonly FilterOption[]>;
-  listColors(locale: Locale): Promise<readonly ColorFilterOption[]>;
+  listSports(): Promise<readonly FilterOption[]>;
+  listColors(): Promise<readonly ColorFilterOption[]>;
   /** Distinct variant sizes, in no particular order. */
   listSizes(): Promise<readonly string[]>;
   getPriceRange(): Promise<PriceRange>;

@@ -31,10 +31,10 @@ describe('deriveSlugBase', () => {
   });
 
   it('answers 422 when nothing usable is left, naming the offending path', () => {
-    const error = capture(() => deriveSlugBase('!!!', ['translations', 'vi', 'slug']));
+    const error = capture(() => deriveSlugBase('!!!', ['slug']));
 
     expect(error).toBeInstanceOf(UnprocessableEntityError);
     expect(error?.code).toBe(ERROR_CODES.UNPROCESSABLE_ENTITY);
-    expect(error?.details?.[0]?.path).toBe('translations.vi.slug');
+    expect(error?.details?.[0]?.path).toBe('slug');
   });
 });

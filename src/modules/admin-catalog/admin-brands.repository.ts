@@ -1,5 +1,4 @@
-import { asc, count, eq, like, or } from 'drizzle-orm';
-import { SLUG_RULES } from '../../constants/admin-products.constants.js';
+import { asc, count, eq } from 'drizzle-orm';
 import {
   ADMIN_CATALOG_MESSAGES,
   CATALOG_UNIQUE_CONSTRAINTS,
@@ -8,12 +7,11 @@ import {
 import { ERROR_CODES } from '../../constants/error-codes.constants.js';
 import type { Database } from '../../db/client.js';
 import { brands, products } from '../../db/schema/index.js';
-import { uniqueSlug } from '../../lib/slug.js';
 import type { UpdateBrandInput } from './admin-brands.schemas.js';
 import type { AdminBrandView } from './admin-brands.types.js';
 import { toCountMap } from './admin-catalog.counts.js';
 import type { AdminBrandsRepository } from './admin-catalog.entity-services.js';
-import { deriveSlugBase } from './admin-catalog.slugs.js';
+import { createNameSlugRules } from './admin-catalog.name-slug.js';
 import {
   inUseError,
   requireValue,
@@ -32,8 +30,20 @@ const IN_USE: ConflictInfo = {
   code: ERROR_CODES.BRAND_IN_USE,
   message: ADMIN_CATALOG_MESSAGES.BRAND_IN_USE,
 };
+const nameRules = createNameSlugRules({
+  table: brands,
+  id: brands.id,
+  name: brands.name,
+  slug: brands.slug,
+  nameTaken: {
+    code: ERROR_CODES.BRAND_NAME_TAKEN,
+    message: ADMIN_CATALOG_MESSAGES.BRAND_NAME_TAKEN,
+  },
+});
 const UNIQUE_CONFLICTS: UniqueConflicts = new Map([
   [CATALOG_UNIQUE_CONSTRAINTS.BRAND_SLUG, SLUG_TAKEN],
+  // A concurrent insert of the same name slips past the check; the index answers the same 409.
+  [CATALOG_UNIQUE_CONSTRAINTS.BRAND_NAME, nameRules.nameConflict],
 ]);
 
 /** Brands with the number of products (any status) that carry them; one brand when `id` is given. */
@@ -51,16 +61,6 @@ async function loadViews(db: Queryable, id?: string): Promise<readonly AdminBran
       .then(toCountMap),
   ]);
   return rows.map((row) => Object.freeze({ ...row, productCount: counts.get(row.id) ?? 0 }));
-}
-
-/** The slug of a name, or `-2`, `-3` ... when taken (a concurrent insert still answers 409). */
-async function availableSlug(db: Queryable, name: string): Promise<string> {
-  const base = deriveSlugBase(name, ['name']);
-  const rows = await db
-    .select({ slug: brands.slug })
-    .from(brands)
-    .where(or(eq(brands.slug, base), like(brands.slug, `${base}${SLUG_RULES.SEPARATOR}%`)));
-  return uniqueSlug(base, new Set(rows.map((row) => row.slug)));
 }
 
 async function lockBrand(db: Queryable, id: string): Promise<boolean> {
@@ -84,7 +84,8 @@ export function createAdminBrandsRepository(db: Database): AdminBrandsRepository
 
     async create(input) {
       return runCatalogWrite(db, UNIQUE_CONFLICTS, async (tx) => {
-        const slug = input.slug ?? (await availableSlug(tx, input.name));
+        await nameRules.assertNameAvailable(tx, input.name);
+        const slug = input.slug ?? (await nameRules.availableSlug(tx, input.name));
         const [created] = await tx
           .insert(brands)
           .values({ name: input.name, slug })
@@ -97,6 +98,9 @@ export function createAdminBrandsRepository(db: Database): AdminBrandsRepository
       return runCatalogWrite(db, UNIQUE_CONFLICTS, async (tx) => {
         if (!(await lockBrand(tx, id))) {
           return false;
+        }
+        if (patch.name !== undefined) {
+          await nameRules.assertNameAvailable(tx, patch.name, id);
         }
         await tx
           .update(brands)

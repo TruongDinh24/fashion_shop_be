@@ -80,12 +80,12 @@ describe('admin brands (real database)', () => {
     expect(brand.productCount).toBe(0);
   });
 
-  it('adds -2, -3 to a derived slug that is taken', async () => {
+  it('adds -2, -3 to a derived slug that is taken (distinct names, same slug)', async () => {
     const api = await admin();
 
     const first = await api.post(ADMIN_PATHS.BRANDS, { name: 'Nike' });
-    const second = await api.post(ADMIN_PATHS.BRANDS, { name: 'Nike' });
-    const third = await api.post(ADMIN_PATHS.BRANDS, { name: 'NIKE' });
+    const second = await api.post(ADMIN_PATHS.BRANDS, { name: 'Nike!' });
+    const third = await api.post(ADMIN_PATHS.BRANDS, { name: 'NIKE.' });
 
     expect((first.body as BrandItem).data.brand.slug).toBe('nike');
     expect((second.body as BrandItem).data.brand.slug).toBe('nike-2');
