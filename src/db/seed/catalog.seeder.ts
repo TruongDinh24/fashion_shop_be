@@ -2,6 +2,7 @@ import {
   SEED_IMAGE_BASE_URL,
   SEED_IMAGE_EXTENSION,
   SEED_IMAGES_PER_PRODUCT,
+  SEED_PRODUCT_IMAGE_URLS,
   SEED_PRODUCTS,
   SEED_STOCK,
   type SeedProduct,
@@ -44,6 +45,10 @@ function buildVariants(product: SeedProduct, productId: string, productIndex: nu
 
 /** No alt text is stored: the API describes images with the product name. */
 function buildImages(product: SeedProduct, productId: string) {
+  const realUrls = SEED_PRODUCT_IMAGE_URLS[product.slug];
+  if (realUrls !== undefined) {
+    return realUrls.map((url, position) => ({ productId, url, position }));
+  }
   return Array.from({ length: SEED_IMAGES_PER_PRODUCT }, (_, position) => ({
     productId,
     url: `${SEED_IMAGE_BASE_URL}/${product.slug}-${position + 1}${SEED_IMAGE_EXTENSION}`,
